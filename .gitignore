@@ -3,4 +3,3 @@ data/
 .idea/workspace.xml
 *.log
 debug/*
-dist/

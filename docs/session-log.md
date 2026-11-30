@@ -2,17 +2,17 @@
 
 Context for future working sessions: what was built, what broke, and why the app works the way it does. For how to use the app, see `README.md`. The code wins if this log disagrees with it.
 
-Covers the sessions of 2026-11-01 to 2026-11-23. Add new sessions at the end.
+Covers the sessions of 2026-11-01 to 2026-11-30. Add new sessions at the end.
 
-## Current state (2026-11-23)
+## Current state (2026-11-30)
 
-- **Last commit:** `68f9a72` (2026-11-23), made by the user: dragging milestones and drag-to-reorder, quieter history, holidays and lead/lag on the Gantt, and their fixes.
-- **Not committed:** the single-file build (2026-11-24, `scripts/build-static.js`, `browser-tests/static.test.js`), the fix for fields reverting while a save is out (2026-11-24, `morph` and `saving` in `util.js`, `api` in `ctx.js`), lead/lag labels kept inside the chart, the test race fixes, their README entries, and these updates to the log.
+- **Last commit:** `23baf18` (2026-11-24), made by the user: the single-file build, the fix for fields reverting while a save is out, lead/lag labels kept inside the chart, and the test race fixes.
+- **Not committed (2026-11-30):** `dist/project-tracker.html` added to git, and `dist/` taken out of `.gitignore`. Staged, not committed.
 - **The user's plans:** exports live in `debug/`, which is in `.gitignore`. `debug/project-tracker-export-2026-11-23.json` is the CSP V3 plan, and `debug/project-tracker-export-2026-11-02.json` the earlier test plan. Reproduce questions on these.
 - **Tests:**
   - `npm test`: 284 pass.
   - `npm run test:browser`: 248 pass in about 25s.
-  - `npm run build:static` writes `dist/project-tracker.html` (about 800 KB). `dist/` is in `.gitignore`.
+  - `npm run build:static` writes `dist/project-tracker.html` (about 800 KB). It's kept in git since 2026-11-30, so rebuild it before committing client changes.
 - **Running servers:** none on port 3000 as of 2026-11-22. The server serves `public/` from disk, so client changes only need a tab reload, but `public/shared/` also runs in the server, so it needs a restart after scheduler changes when `SAVE_DATA` is on. Port 5173 is the user's separate Needlepoint Tracker project, not part of this app. Leave it alone.
 
 ## Problems to handle
@@ -466,7 +466,7 @@ The user asked for a static version that runs without the server.
 - **One file** over a folder for a static host, since it also opens from disk and is easy to pass around.
 - **Blob modules with an import map** over writing a bundler, so the code runs exactly as written. Only import paths change.
 - **Firm leads stay on,** as the server's default. There's no setting for them in the file.
-- **`dist/` isn't kept in git.** It's built from the code.
+- **`dist/` is kept in git** (changed 2026-11-30 at the user's request; it was first left out as built output). It isn't rebuilt automatically, so it can fall behind the code.
 
 ### Found along the way
 
@@ -484,3 +484,10 @@ The user asked for a static version that runs without the server.
 - Browsers other than Chrome. Firefox and Safari support import maps and blob modules, but opening the file from disk wasn't tried in them.
 - The file on a web host, PowerPoint download and clipboard copy from `file://`, and phones.
 
+## Session of 2026-11-30: the static page in git
+
+The user asked for the built static page to be added to the repo. This reverses the 2026-11-24 decision to keep `dist/` out of git.
+
+- Rebuilt `dist/project-tracker.html` from `23baf18` (795 KB, 23 modules), took `dist/` out of `.gitignore`, and staged both.
+- **Keeping it current:** nothing rebuilds it on commit. A pre-commit hook or a test comparing a fresh build to the committed file would catch it falling behind; neither was added.
+- Not retested: the build is unchanged since `browser-tests/static.test.js` last passed, and the file wasn't opened.
