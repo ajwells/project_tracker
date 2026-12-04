@@ -3,7 +3,7 @@
 
 import { firstOfMonthN, fmtDate, monthName, toN, ymd } from '../util.js';
 import { conflictBadge, inkOn } from './core.js';
-import { conflictLines, inConflict } from './gantt.js';
+import { conflictLines, hiddenIn, inConflict, visibleSpan } from './gantt.js';
 
 const BAND_H = 30;
 const BAR_H = 26;
@@ -13,13 +13,15 @@ const STEM_LEVEL = 40;
 /**
  * groups: [{ label, color, items: [{ key, task, label, start, end, milestone, color, tip }] }]
  */
-export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true }) {
+export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null }) {
   const margin = 20;
   const items = groups.flatMap((g) => g.items);
   const todayN = toN(today);
-  let minN = Math.min(...items.map((i) => toN(i.start)));
-  let maxN = Math.max(...items.map((i) => toN(i.end)));
-  if (!items.length) {
+  // A phase with hidden tasks counts only its visible ones (`fit`), and is cut at the edge.
+  const counted = items.filter((i) => i.fit !== null).map((i) => i.fit ?? i);
+  let minN = Math.min(...counted.map((i) => toN(i.start)));
+  let maxN = Math.max(...counted.map((i) => toN(i.end)));
+  if (!counted.length) {
     minN = todayN;
     maxN = todayN + 60;
   }
@@ -122,10 +124,14 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     }
     const lanes = [];
     for (const bar of bars) {
-      const x = X(toN(bar.start));
-      const w = Math.max(6, X(toN(bar.end) + 1) - x);
+      if (toN(bar.end) < startN || toN(bar.start) > endN) continue;
+      // A bar reaching past the band's ends is cut there; its label keeps the real dates.
+      const cutLeft = toN(bar.start) < startN;
+      const cutRight = toN(bar.end) > endN;
+      const x = X(Math.max(toN(bar.start), startN));
+      const w = Math.max(6, X(Math.min(toN(bar.end), endN) + 1) - x);
       const dates = bar.start === bar.end ? fmtDate(bar.start) : `${fmtDate(bar.start)} – ${fmtDate(bar.end)}`;
-      const full = `${bar.label} · ${dates}`;
+      const full = `${cutLeft ? '‹ ' : ''}${bar.label} · ${dates}${cutRight ? ' ›' : ''}`;
       // A conflict mark sits inside the bar's left end, or just left of a bar too short for it.
       const mark = showConflicts && bar.conflict;
       const markInside = mark && w >= 24;
@@ -196,6 +202,11 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     }
     height += 20;
   }
+  // Says what this chart leaves out, such as hidden tasks, so a slide doesn't pass for the whole plan.
+  if (legend && note) {
+    prims.foot.push({ t: 'text', x: margin, y: height + 6, s: note, size: 11, fill: pal.ink2, name: 'Note' });
+    height += 20;
+  }
 
   return {
     width,
@@ -233,9 +244,17 @@ export function selectTasks(project, scope) {
   return flagged.length ? flagged : project.tasks;
 }
 
-export function projectGroups(project, scope, colorFn, state) {
+// Hidden tasks, and everything under them, are left out of a project's timeline.
+export function projectGroups(project, scope, colorFn, state, hidden = new Set()) {
   const color = colorFn(project.color);
-  return [{ label: project.name, color, items: selectTasks(project, scope).map((t) => itemFrom(t, color, state)) }];
+  const hiddenAll = hiddenIn(project, hidden);
+  const visible = { ...project, tasks: project.tasks.filter((t) => !hiddenAll.has(t.id)) };
+  const items = selectTasks(visible, scope).map((t) => {
+    const item = itemFrom(t, color, state);
+    const fit = visibleSpan(t, project, hiddenAll);
+    return fit === undefined ? item : { ...item, fit };
+  });
+  return [{ label: project.name, color, items }];
 }
 
 export function portfolioGroups(state, scope, colorFn) {

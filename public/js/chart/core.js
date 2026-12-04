@@ -142,7 +142,7 @@ function el(name, attrs) {
 }
 
 function drawPrimitive(p, font) {
-  const shared = { 'data-task': p.task, 'data-tip': p.tip, 'data-drag': p.drag ? 'true' : undefined, 'data-selected': p.selected, 'data-conflict': p.conflict ? 'true' : undefined };
+  const shared = { 'data-task': p.task, 'data-tip': p.tip, 'data-drag': p.drag ? 'true' : undefined, 'data-selected': p.selected, 'data-conflict': p.conflict ? 'true' : undefined, 'data-hide': p.hide ? 'true' : undefined };
   switch (p.t) {
     case 'rect':
       return el('rect', {
@@ -170,7 +170,7 @@ function drawPrimitive(p, font) {
       });
     }
     case 'route': {
-      const group = el('g', { 'data-conflict': p.conflict ? 'true' : undefined });
+      const group = el('g', { 'data-conflict': p.conflict ? 'true' : undefined, 'data-hide': p.hide ? 'true' : undefined });
       group.append(el('polyline', {
         points: p.points.map((pt) => pt.join(',')).join(' '), fill: 'none', stroke: p.stroke,
         'stroke-width': p.width ?? 1.2, 'stroke-dasharray': p.dash, 'stroke-linejoin': 'round',

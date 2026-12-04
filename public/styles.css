@@ -238,6 +238,12 @@ table.grid { width: 100%; border-collapse: collapse; }
 .pane-corner { position: sticky; left: 0; top: 0; z-index: 3; }
 .pane-head { position: sticky; top: 0; z-index: 2; }
 .pane-labels { position: sticky; left: 0; z-index: 1; }
+/* The eye that hides a task: out of the way until the names column is pointed at. */
+.pane-labels [data-hide] { opacity: 0; transition: opacity 0.12s; }
+.pane-labels:hover [data-hide] { opacity: 0.55; }
+.pane-labels:hover [data-hide]:hover { opacity: 1; }
+@media (hover: none) { .pane-labels [data-hide] { opacity: 0.55; } }
+.hidden-tasks { width: auto; max-width: 220px; }
 .chart-scroll svg text { user-select: none; -webkit-user-select: none; }
 [data-task] { cursor: pointer; }
 [data-drag=true] { cursor: grab; }

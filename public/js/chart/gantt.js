@@ -18,11 +18,15 @@ const INDENT = 14;
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
   showCritical = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
-  holidays = [], showLags = true,
+  holidays = [], showLags = true, note = null,
 }) {
-  const dated = rows.filter((r) => r.start);
-  let minN = Math.min(...dated.flatMap((r) => [toN(r.start), r.baseline ? toN(r.baseline.start) : Infinity]));
-  let maxN = Math.max(...dated.flatMap((r) => [toN(r.end), r.baseline ? toN(r.baseline.end) : -Infinity]));
+  // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
+  // task can shrink the chart; its own bar is then cut at the edge.
+  const dated = rows.filter((r) => r.start && r.fit !== null);
+  const spanOf = (r) => r.fit ?? r;
+  const baselineOf = (r) => (r.fit ? null : r.baseline);
+  let minN = Math.min(...dated.flatMap((r) => [toN(spanOf(r).start), baselineOf(r) ? toN(r.baseline.start) : Infinity]));
+  let maxN = Math.max(...dated.flatMap((r) => [toN(spanOf(r).end), baselineOf(r) ? toN(r.baseline.end) : -Infinity]));
   if (!dated.length) {
     minN = toN(today);
     maxN = minN + 30;
@@ -159,7 +163,10 @@ export function layoutGantt({
       regions.labels.push({ t: 'text', x, y: cy, s: '!', size: 12.5, weight: 700, fill: pal.conflict, tip: row.tip, task: row.task, conflict: true, name: 'Conflict' });
       x += 10;
     }
-    const nameMax = labelWidth - x - (showPoc ? pocW + 12 : 8);
+    const eye = row.hideable && !row.exporting;
+    const nameRight = labelWidth - (showPoc ? pocW + 12 : 8);
+    if (eye) regions.labels.push(...eyeButton(nameRight - 18, cy, row, pal));
+    const nameMax = nameRight - x - (eye ? 22 : 0);
     regions.labels.push({
       t: 'text', x, y: cy, s: text.truncate(row.label, nameMax, 12.5, heavy ? 600 : 400), size: 12.5,
       weight: heavy ? 600 : 400, fill: row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
@@ -183,11 +190,29 @@ export function layoutGantt({
   // ---- bars ----
   const geometry = new Map();
   const rings = []; // drawn last, so the arrows don't cross them
+  const cutMarks = []; // over the bars they mark
   rows.forEach((row, i) => {
     if (!row.start) return;
     const y = rowY(i);
-    const x = X(toN(row.start));
-    const w = Math.max(3, (toN(row.end) - toN(row.start) + 1) * ppd);
+    // A bar reaching past either end of the chart is cut there, with a mark saying it goes on.
+    const fromN0 = toN(row.start);
+    const toN1 = toN(row.end) + 1;
+    if (toN1 <= startN || fromN0 > endN) return;
+    const cutLeft = fromN0 < startN;
+    const cutRight = toN1 > endN + 1;
+    const x = X(Math.max(fromN0, startN));
+    const w = Math.max(3, (Math.min(toN1, endN + 1) - Math.max(fromN0, startN)) * ppd);
+    if (cutLeft || cutRight) {
+      // On a small tab of the chart's own color, so it reads on any bar in either theme.
+      const markY = y + ROW / 2;
+      const base = { tip: row.tip, task: row.task };
+      const tab = (left, s) => [
+        { t: 'rect', x: left, y: markY - 8, w: 14, h: 16, r: 3, fill: pal.surface, stroke: pal.ink3, strokeWidth: 0.8, ...base, name: `Continues: ${row.label}` },
+        { t: 'text', x: left + 7, y: markY - 1, s, size: 15, weight: 700, fill: pal.ink, anchor: 'middle', ...base, name: `Continues: ${row.label} (mark)` },
+      ];
+      if (cutLeft) cutMarks.push(...tab(x + 1, '‹'));
+      if (cutRight) cutMarks.push(...tab(x + w - 15, '›'));
+    }
     const barY = y + (showBaseline ? 5 : 7);
     const barH = showBaseline ? 14 : 16;
     const isCritical = showCritical && row.critical;
@@ -300,7 +325,7 @@ export function layoutGantt({
       dash: link.cross ? '4 3' : undefined,
     });
   }
-  regions.body.push(...routes, ...broken, ...lagLabelsFor(lags, pal, labelWidth + 2, totalW - 2), ...rings);
+  regions.body.push(...cutMarks, ...routes, ...broken, ...lagLabelsFor(lags, pal, labelWidth + 2, totalW - 2), ...rings);
 
   // ---- today ----
   if (todayN >= startN && todayN <= endN) {
@@ -354,6 +379,8 @@ export function layoutGantt({
     regions.foot.push({ t: 'line', x1: x + 4, y1: y - 7, x2: x + 4, y2: y + 7, stroke: pal.today, width: 1.2, dash: '3 3' });
     x += 13;
     addText('Today');
+    // Says what this chart leaves out, such as hidden tasks, so a slide doesn't pass for the whole plan.
+    if (note) addText(note);
   }
 
   return {
@@ -521,17 +548,35 @@ function taskRow(task, project, colorFn, state, extra = {}) {
   };
 }
 
-// Tasks in outline order, skipping anything under a collapsed summary.
-export function orderedTasks(project, collapsed = new Set()) {
+// The eye button that hides a task from the charts, beside its name. It's drawn only on
+// screen; the stylesheet keeps it faint until the names column is pointed at.
+function eyeButton(x, cy, row, pal) {
+  const shape = { fill: 'none', hide: true };
+  return [
+    { t: 'route', points: [[x, cy], [x + 4, cy - 4], [x + 10, cy - 4], [x + 14, cy], [x + 10, cy + 4], [x + 4, cy + 4], [x, cy]], stroke: pal.ink2, width: 1.2, ...shape },
+    { t: 'diamond', cx: x + 7, cy, r: 2, fill: pal.ink2, hide: true },
+    { t: 'rect', x: x - 3, y: cy - 8, w: 20, h: 16, fill: 'transparent', task: `hide:${row.key}`, tip: 'Hide on the charts', hide: true, name: `Hide ${row.label}` },
+  ];
+}
+
+const childrenByParent = (project) => {
   const childrenOf = new Map();
   for (const task of project.tasks) {
     const key = task.parentId || '';
     if (!childrenOf.has(key)) childrenOf.set(key, []);
     childrenOf.get(key).push(task);
   }
+  return childrenOf;
+};
+
+// Tasks in outline order, skipping anything under a collapsed summary, and hidden tasks
+// with everything under them.
+export function orderedTasks(project, collapsed = new Set(), hidden = new Set()) {
+  const childrenOf = childrenByParent(project);
   const out = [];
   const walk = (key) => {
     for (const task of childrenOf.get(key) ?? []) {
+      if (hidden.has(task.id)) continue;
       out.push(task);
       if (!collapsed.has(task.id)) walk(task.id);
     }
@@ -540,13 +585,52 @@ export function orderedTasks(project, collapsed = new Set()) {
   return out;
 }
 
-export function projectRows(project, state, colorFn, collapsed = new Set()) {
-  const visible = orderedTasks(project, collapsed);
+// The project's hidden tasks, with everything under them.
+export function hiddenIn(project, hidden) {
+  const out = new Set();
+  if (!hidden?.size) return out;
+  const childrenOf = childrenByParent(project);
+  const add = (task) => {
+    out.add(task.id);
+    for (const child of childrenOf.get(task.id) ?? []) add(child);
+  };
+  for (const task of project.tasks) if (hidden.has(task.id)) add(task);
+  return out;
+}
+
+// The dates a summary covers counting only its subtasks that aren't hidden: undefined when
+// none of them are, null when all of them are.
+export function visibleSpan(task, project, hiddenAll) {
+  if (!task.computed.isSummary || !hiddenAll.size) return undefined;
+  const childrenOf = childrenByParent(project);
+  let anyHidden = false;
+  const leaves = [];
+  const walk = (id) => {
+    for (const child of childrenOf.get(id) ?? []) {
+      if (hiddenAll.has(child.id)) anyHidden = true;
+      else if (child.computed.isSummary) walk(child.id);
+      else if (child.computed.start) leaves.push(child.computed);
+    }
+  };
+  walk(task.id);
+  if (!anyHidden) return undefined;
+  if (!leaves.length) return null;
+  return { start: leaves.map((c) => c.start).sort()[0], end: leaves.map((c) => c.end).sort().at(-1) };
+}
+
+export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set()) {
+  const hiddenAll = hiddenIn(project, hidden);
+  const visible = orderedTasks(project, collapsed, hiddenAll);
   const shown = new Set(visible.map((t) => t.id));
-  const rows = visible.map((task) => taskRow(task, project, colorFn, state, {
-    collapsible: task.computed.isSummary,
-    collapsed: collapsed.has(task.id),
-  }));
+  const rows = visible.map((task) => {
+    const fit = visibleSpan(task, project, hiddenAll);
+    return taskRow(task, project, colorFn, state, {
+      collapsible: task.computed.isSummary,
+      collapsed: collapsed.has(task.id),
+      hideable: true,
+      ...(fit !== undefined ? { fit } : {}),
+    });
+  });
 
   const taskIndex = new Map();
   const projectOf = new Map();

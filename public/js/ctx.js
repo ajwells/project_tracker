@@ -33,6 +33,7 @@ export const ctx = {
   route: { projectId: null, tab: 'overview' },
   taskId: null,
   collapsed: new Set(),
+  hidden: new Set(), // tasks hidden from a project's charts, until the page reloads
   filters: { search: '', poc: '', status: '' },
   actionFilters: { search: '', poc: '', status: '', showDone: true },
   gantt: { zoom: null, critical: true, baseline: false, detail: 'key', conflicts: true, holidays: true, lags: true },

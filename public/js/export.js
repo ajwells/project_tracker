@@ -37,6 +37,7 @@ function ganttLayout(spec, options, rows = spec.build(exportColor).rows, links =
     title: options.title ? spec.title : null,
     subtitle: options.title ? spec.subtitle : null,
     legend: options.legend,
+    note: spec.note,
     range,
   });
 }
@@ -61,6 +62,7 @@ function buildImage(spec, options) {
     subtitle: options.title ? spec.subtitle : null,
     legend: options.legend,
     showConflicts: spec.showConflicts,
+    note: spec.note,
   });
   return draw(layout.primitives, layout.width, layout.height, 0);
 }
@@ -109,7 +111,7 @@ async function buildPptx(spec, options) {
       place(allPrimitives(layout), layout.width, layout.height, slide, top);
     });
   } else {
-    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts });
+    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts, note: spec.note });
     const slide = pptx.addSlide();
     const top = addHeading(slide, 1, 1);
     place(layout.primitives, layout.width, layout.height, slide, top);
@@ -117,9 +119,10 @@ async function buildPptx(spec, options) {
   return pptx.write({ outputType: 'blob' });
 }
 
-// Every slide of a paginated chart shares one date range, so they line up.
+// Every slide of a paginated chart shares one date range, so they line up. A summary with
+// hidden tasks counts only its visible ones (`fit`), as on screen.
 function fullRange(rows) {
-  const dated = rows.filter((r) => r.start);
+  const dated = rows.filter((r) => r.start && r.fit !== null).map((r) => (r.fit ? { ...r.fit, baseline: null } : r));
   if (!dated.length) return undefined;
   return {
     start: dated.flatMap((r) => [r.start, r.baseline?.start ?? r.start]).sort()[0],
