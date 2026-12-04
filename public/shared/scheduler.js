@@ -291,9 +291,11 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   }
   const late = new Map();
   for (const [id, { project }] of byId) if (!isSummary(id)) late.set(id, dates.get(id).shape.clock.prev(projectEnd.get(project.id)));
-  const backwardPass = () => { for (let i = order.length - 1; i >= 0; i--) {
+  // Only the tasks in `late` are measured, so the same pass can measure one phase: links
+  // to or from tasks outside it are left out.
+  const backwardPass = (late) => { for (let i = order.length - 1; i >= 0; i--) {
     const id = order[i];
-    if (isSummary(id)) continue;
+    if (isSummary(id) || !late.has(id)) continue;
     const { project, task } = byId.get(id);
     const d = dates.get(id);
     // A complete task's links are history. A task set by hand or by dates won't move for
@@ -326,7 +328,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           const others = holders.map((l) => dates.get(l).end);
           if (others.length) limit = Math.max(limit, Math.max(...others));
         }
-        if (limit < late.get(leaf)) late.set(leaf, limit);
+        if (late.has(leaf) && limit < late.get(leaf)) late.set(leaf, limit);
       }
     }
   } };
@@ -336,16 +338,17 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   const firmLinks = [...byId.keys()].flatMap((id) => (byId.get(id).task.deps || [])
     .filter((dep) => isFirm(dep) && byId.has(dep.taskId))
     .map((dep) => ({ id, dep })));
-  const holdFirmLeads = () => {
+  const holdFirmLeads = (late) => {
     let tightened = false;
     for (const { id, dep } of firmLinks) {
       const predLeaves = leavesOf(dep.taskId);
+      if (!predLeaves.every((l) => late.has(l))) continue;
       const predLate = {
         start: Math.min(...predLeaves.map((l) => dates.get(l).shape.clock.add(late.get(l), -dates.get(l).shape.span))),
         end: Math.max(...predLeaves.map((l) => late.get(l))),
       };
       const cal = calendars.get(byId.get(id).project.id);
-      const leaves = leavesOf(id).filter((l) => byId.get(l).task.status !== 'complete');
+      const leaves = leavesOf(id).filter((l) => byId.get(l).task.status !== 'complete' && late.has(l));
       for (const leaf of leaves) {
         const d = dates.get(leaf);
         const latestStart = requiredStart(dep, predLate, d.shape, cal, true);
@@ -362,9 +365,30 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     return tightened;
   };
   // Tightening a task can tighten what leads to it, so repeat until nothing changes.
-  for (let pass = 0; pass <= byId.size; pass++) {
-    backwardPass();
-    if (!holdFirmLeads()) break;
+  const settle = (late) => {
+    for (let pass = 0; pass <= byId.size; pass++) {
+      backwardPass(late);
+      if (!holdFirmLeads(late)) break;
+    }
+  };
+  settle(late);
+
+  // Each top-level summary (a phase) gets its own critical path: the same pass, run to the
+  // phase's finish over links between its own tasks only. It changes no float or health;
+  // it only says which phase's finish a task drives, for the Gantt to draw (FEAT-006).
+  const phaseOf = (id) => {
+    let top = id;
+    for (let p = parentOf(top), seen = 0; p && seen <= byId.size; p = parentOf(p), seen++) top = p;
+    return top !== id && isSummary(top) ? top : null;
+  };
+  const phaseLate = new Map();
+  for (const [phase] of children) {
+    if (parentOf(phase)) continue;
+    const leaves = leavesOf(phase);
+    const end = Math.max(...leaves.map((l) => dates.get(l).end));
+    const own = new Map(leaves.map((l) => [l, dates.get(l).shape.clock.prev(end)]));
+    settle(own);
+    for (const [leaf, value] of own) phaseLate.set(leaf, value);
   }
 
   // Working days can't measure a task that runs through days off, so a calendar duration
@@ -437,8 +461,10 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     }
     const lateFinish = late.get(id);
     const { clock } = d.shape;
-    const float = lateFinish >= d.end ? clock.count(d.end, lateFinish) - 1 : -(clock.count(lateFinish, d.end) - 1);
+    const floatTo = (finish) => (finish >= d.end ? clock.count(d.end, finish) - 1 : -(clock.count(finish, d.end) - 1));
+    const float = floatTo(lateFinish);
     const status = task.status;
+    const phase = phaseLate.has(id) && status !== 'complete' && floatTo(phaseLate.get(id)) <= 0 ? phaseOf(id) : null;
     computed.set(id, {
       id,
       projectId: project.id,
@@ -450,6 +476,8 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       progress: task.progress,
       float,
       critical: float <= 0 && status !== 'complete',
+      // The phase whose own finish this task drives, if any (FEAT-006); drawing only.
+      drivesPhase: phase,
       driverId: d.driverId,
       // How far links pushed a date someone set. A task following its links has no such date.
       delay: d.followsLinks ? 0 : Math.max(0, clock.diff(d.requested, d.start)),

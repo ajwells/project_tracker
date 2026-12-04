@@ -4,7 +4,7 @@
 import { api, ctx } from '../ctx.js';
 import { fmtDate, fmtRange, fromN, h, hideTip, icon, plural, showTip, toast, toN } from '../util.js';
 import { currentMode, makeText, PALETTES, projectColor, renderSvg, SCREEN_FONT, mix } from '../chart/core.js';
-import { hiddenIn, layoutGantt, portfolioRows, projectRows } from '../chart/gantt.js';
+import { hiddenIn, layoutGantt, phaseColor, phasesIn, portfolioRows, projectRows } from '../chart/gantt.js';
 import { layoutTimeline, portfolioGroups, projectGroups } from '../chart/timeline.js';
 import { openExportDialog } from '../export.js';
 import { heldEdit, previewEdit, proposeEdit } from '../held-edit.js';
@@ -132,10 +132,11 @@ function hiddenControl(project) {
 
 const conflictKey = (pal) => h('span', {}, h('i', { class: 'conflict-key', style: { background: pal.conflict, color: pal.surface } }, '!'), 'Conflict');
 
-function ganttLegend(pal, color, showCritical, showBaseline, hasCross, hasConflicts, hasHolidays) {
+function ganttLegend(pal, color, showCritical, showBaseline, hasCross, hasConflicts, hasHolidays, phases = []) {
   return h('div', { class: 'legend' },
     h('span', {}, h('i', { style: { background: `linear-gradient(90deg, ${color} 50%, ${mix(color, pal.surface, 0.68)} 50%)` } }), 'Done / remaining'),
     showCritical ? h('span', {}, h('i', { style: { border: `1.5px solid ${pal.critical}` } }), 'Critical path') : null,
+    ...phases.map((p) => h('span', { 'data-phase': p.id }, h('i', { style: { border: `1.5px solid ${phaseColor(pal, p)}` } }), `${p.name} path`)),
     h('span', {}, h('i', { class: 'ms', style: { background: color } }), 'Milestone'),
     hasConflicts ? conflictKey(pal) : null,
     hasHolidays ? h('span', {}, h('i', { style: { background: pal.holiday, border: `1px solid ${pal.holidayMark}` } }), 'Holiday') : null,
@@ -157,6 +158,7 @@ export function renderGanttView(view, project) {
   const hasBaseline = !!project?.baseline;
   const showBaseline = hasBaseline && options.baseline;
   const showCritical = options.critical && !!project;
+  const showPhases = options.phases && !!project;
   const showConflicts = options.conflicts;
   // Holidays belong to each project, so only a project's own chart shows them.
   const projectHolidays = project?.calendar?.holidays ?? [];
@@ -178,6 +180,11 @@ export function renderGanttView(view, project) {
     windowFields(project),
     project ? checkbox('Critical path', options.critical, (v) => {
       options.critical = v;
+      ctx.render();
+    }) : null,
+    // Each phase's own critical path (FEAT-006), on by default (D-039).
+    project ? checkbox('Phase paths', options.phases, (v) => {
+      options.phases = v;
       ctx.render();
     }) : seg([['key', 'Key items'], ['all', 'All tasks']], options.detail, (d) => {
       options.detail = d;
@@ -222,6 +229,7 @@ export function renderGanttView(view, project) {
         subtitle: subtitleFor(project),
         today: ctx.data.today,
         showCritical,
+        showPhases,
         showBaseline,
         showConflicts,
         holidays,
@@ -240,7 +248,7 @@ export function renderGanttView(view, project) {
 
   const scroller = h('div', { class: 'chart-scroll', 'data-scroll-key': `gantt:${project?.id ?? 'all'}:${zoom}` });
   const legendColor = project ? colorFn(project.color) : colorFn('blue');
-  view.append(toolbar, ganttLegend(pal, legendColor, showCritical, showBaseline, links.some((l) => l.cross), showConflicts && rows.some((r) => r.conflict), holidays.length > 0), scroller);
+  view.append(toolbar, ganttLegend(pal, legendColor, showCritical, showBaseline, links.some((l) => l.cross), showConflicts && rows.some((r) => r.conflict), holidays.length > 0, showPhases ? phasesIn(rows) : []), scroller);
 
   const layout = layoutGantt({
     rows,
@@ -253,6 +261,7 @@ export function renderGanttView(view, project) {
     showPoc: !mobile,
     showWbs: !mobile,
     showCritical,
+    showPhases,
     showBaseline,
     showConflicts,
     holidays,
