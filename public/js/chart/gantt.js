@@ -11,13 +11,13 @@ const INDENT = 14;
 
 /**
  * rows: { key, task, label, wbs, depth, kind: task|summary|milestone|project|external,
- *         start, end, progress, color, poc, critical, baseline, external, tip, drag, collapsible }
- * links: { from, to, type, lag, lagUnit, cross, critical }   // from/to are row keys
+ *         start, end, progress, color, poc, critical, phase, baseline, external, tip, drag, collapsible }
+ * links: { from, to, type, lag, lagUnit, cross, critical, phase }   // phase: { id, name, slot }   // from/to are row keys
  * holidays: ISO dates to shade as days off. showLags labels links that have a lead or lag.
  */
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
-  showCritical = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
+  showCritical = true, showPhases = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
   holidays = [], showLags = true, note = null, window: picked = null,
 }) {
   // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
@@ -229,6 +229,8 @@ export function layoutGantt({
     const barY = y + (showBaseline ? 5 : 7);
     const barH = showBaseline ? 14 : 16;
     const isCritical = showCritical && row.critical;
+    // A phase's own path, where it isn't already on the project's red one (D-038).
+    const pathColor = isCritical ? pal.critical : showPhases && row.phase ? phaseColor(pal, row.phase) : null;
     const base = { tip: row.tip, task: row.task };
     const isSelected = selectedTask && row.task === selectedTask;
     if (showConflicts && row.conflict) {
@@ -249,7 +251,7 @@ export function layoutGantt({
       geometry.set(row.key, geo);
       regions.body.push({
         t: 'diamond', cx, cy, r: 7, fill: row.progress >= 100 ? pal.ink2 : row.color,
-        stroke: isCritical ? pal.critical : pal.surface, strokeWidth: isCritical ? 2 : 1, ...base, drag: row.drag, name: `Milestone: ${row.label}`,
+        stroke: pathColor ?? pal.surface, strokeWidth: pathColor ? 2 : 1, ...base, drag: row.drag, name: `Milestone: ${row.label}`,
       });
       const room = totalW - (cx + 19);
       const label = text.truncate(fmtDate(row.end), room, 11);
@@ -274,13 +276,13 @@ export function layoutGantt({
     }
     regions.body.push({
       t: 'rect', x, y: barY, w, h: barH, r: 4, fill: mix(row.color, pal.surface, 0.68),
-      stroke: isCritical ? pal.critical : undefined, strokeWidth: isCritical ? 1.5 : undefined,
+      stroke: pathColor ?? undefined, strokeWidth: pathColor ? 1.5 : undefined,
       ...base, drag: row.drag, name: row.label,
     });
     if (row.progress > 0) {
       regions.body.push({
         t: 'rect', x, y: barY, w: Math.max(4, w * row.progress / 100), h: barH, r: 4,
-        fill: row.color, stroke: isCritical ? pal.critical : undefined, strokeWidth: isCritical ? 1.5 : undefined,
+        fill: row.color, stroke: pathColor ?? undefined, strokeWidth: pathColor ? 1.5 : undefined,
         ...base, drag: row.drag, name: `Progress: ${row.label}`,
       });
     }
@@ -319,10 +321,11 @@ export function layoutGantt({
       points = [[x1, y1], [exitX, y1], [exitX, midY], [enterX, midY], [enterX, y2], [x2, y2]];
     }
     const isCritical = showCritical && link.critical;
+    const onPhase = !isCritical && showPhases && link.phase ? phaseColor(pal, link.phase) : null;
     const broke = showConflicts && link.conflict;
     if (showLags && link.lag) {
       const s = `${link.lag < 0 ? '−' : '+'}${shortDuration(Math.abs(link.lag), link.lagUnit)}`;
-      const color = broke ? pal.conflict : isCritical ? pal.critical : link.cross ? pal.cross : pal.ink2;
+      const color = broke ? pal.conflict : isCritical ? pal.critical : onPhase ? onPhase : link.cross ? pal.cross : pal.ink2;
       // Beside a milestone's right side, a label goes past the milestone's date.
       const right1 = fromRight ? (a.clearRight ?? x1) : x1;
       const right2 = toLeft ? x2 : (b.clearRight ?? x2);
@@ -333,8 +336,8 @@ export function layoutGantt({
       continue;
     }
     routes.push({
-      t: 'route', points, arrow: true, width: isCritical ? 1.5 : 1.1,
-      stroke: isCritical ? pal.critical : link.cross ? pal.cross : pal.link,
+      t: 'route', points, arrow: true, width: isCritical || onPhase ? 1.5 : 1.1,
+      stroke: isCritical ? pal.critical : onPhase ? onPhase : link.cross ? pal.cross : pal.link,
       dash: link.cross ? '4 3' : undefined,
     });
   }
@@ -365,6 +368,13 @@ export function layoutGantt({
       regions.foot.push({ t: 'rect', x, y: y - 4, w: 18, h: 8, r: 2, fill: pal.surface, stroke: pal.critical, strokeWidth: 1.5 });
       x += 23;
       addText('Critical path');
+    }
+    if (showPhases) {
+      for (const phase of phasesIn(rows)) {
+        regions.foot.push({ t: 'rect', x, y: y - 4, w: 18, h: 8, r: 2, fill: pal.surface, stroke: phaseColor(pal, phase), strokeWidth: 1.5 });
+        x += 23;
+        addText(`${phase.name} path`);
+      }
     }
     regions.foot.push({ t: 'diamond', cx: x + 5, cy: y, r: 5, fill: sample });
     x += 15;
@@ -631,13 +641,34 @@ export function visibleSpan(task, project, hiddenAll) {
   return { start: leaves.map((c) => c.start).sort()[0], end: leaves.map((c) => c.end).sort().at(-1) };
 }
 
+// A phase's color comes from its place among the project's phases, so it stays put when
+// other phases are hidden or have no path of their own.
+export const phaseColor = (pal, phase) => pal.phases[phase.slot % pal.phases.length];
+
+// The phases with a path of their own on these rows, in order, for a legend.
+export function phasesIn(rows) {
+  const seen = new Map();
+  for (const row of rows) if (row.phase && !row.critical && !seen.has(row.phase.id)) seen.set(row.phase.id, row.phase);
+  return [...seen.values()].sort((a, b) => a.slot - b.slot);
+}
+
+// The phase whose own finish a task drives, where it isn't on the project's path already.
+function phaseFor(task, phases) {
+  const c = task.computed;
+  return c.drivesPhase && !c.critical ? phases.get(c.drivesPhase) ?? null : null;
+}
+
 export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set()) {
   const hiddenAll = hiddenIn(project, hidden);
+  const phases = new Map(project.tasks.filter((t) => !t.parentId && t.computed.isSummary)
+    .map((t, slot) => [t.id, { id: t.id, name: t.name, slot }]));
   const visible = orderedTasks(project, collapsed, hiddenAll);
   const shown = new Set(visible.map((t) => t.id));
   const rows = visible.map((task) => {
     const fit = visibleSpan(task, project, hiddenAll);
+    const phase = phaseFor(task, phases);
     return taskRow(task, project, colorFn, state, {
+      ...(phase ? { phase, tip: `${tipFor(task, state)}\nDrives ${phase.name}'s finish` } : {}),
       collapsible: task.computed.isSummary,
       collapsed: collapsed.has(task.id),
       hideable: true,
@@ -680,7 +711,9 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
       const cross = projectOf.get(pred.id).id !== project.id;
       if (cross) addExternal(pred, 'This project depends on it');
       if (cross || shown.has(pred.id)) {
-        links.push({ from: pred.id, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: pred.computed.critical && task.computed.critical, conflict: brokenLink(task, pred.id) });
+        const phase = !cross && phaseFor(pred, phases);
+        const samePhase = phase && phaseFor(task, phases)?.id === phase.id ? phase : null;
+        links.push({ from: pred.id, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: pred.computed.critical && task.computed.critical, phase: samePhase, conflict: brokenLink(task, pred.id) });
       }
     }
   }

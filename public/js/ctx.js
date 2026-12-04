@@ -37,7 +37,7 @@ export const ctx = {
   dateWindow: new Map(), // { start, end } picked for a project's charts, by project id, until the page reloads
   filters: { search: '', poc: '', status: '' },
   actionFilters: { search: '', poc: '', status: '', showDone: true },
-  gantt: { zoom: null, critical: true, baseline: false, detail: 'key', conflicts: true, holidays: true, lags: true },
+  gantt: { zoom: null, critical: true, phases: true, baseline: false, detail: 'key', conflicts: true, holidays: true, lags: true },
   timelineScope: 'key',
   timelineConflicts: true,
   composer: new Map(), // unsent update text, by task id

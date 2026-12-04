@@ -35,6 +35,8 @@ export const PALETTES = {
     ink3: '#7b7a73',
     summary: '#3d3d39',
     critical: '#c22f2e',
+    // Each phase's own critical path (FEAT-006): clear of red, the conflict color and links.
+    phases: ['#c96a12', '#138a76', '#7a4fc4', '#9a7a0a'],
     conflict: '#c22f2e',
     link: '#8a897f',
     cross: '#1f66c4',
@@ -58,6 +60,7 @@ export const PALETTES = {
     ink3: '#96958c',
     summary: '#c3c2b7',
     critical: '#f08584',
+    phases: ['#f0a040', '#3cc9b0', '#b48cf0', '#e0c050'],
     conflict: '#f08584',
     link: '#7d7c74',
     cross: '#6ea8f0',
