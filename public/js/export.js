@@ -38,6 +38,7 @@ function ganttLayout(spec, options, rows = spec.build(exportColor).rows, links =
     subtitle: options.title ? spec.subtitle : null,
     legend: options.legend,
     note: spec.note,
+    window: spec.window,
     range,
   });
 }
@@ -63,6 +64,7 @@ function buildImage(spec, options) {
     legend: options.legend,
     showConflicts: spec.showConflicts,
     note: spec.note,
+    window: spec.window,
   });
   return draw(layout.primitives, layout.width, layout.height, 0);
 }
@@ -111,7 +113,7 @@ async function buildPptx(spec, options) {
       place(allPrimitives(layout), layout.width, layout.height, slide, top);
     });
   } else {
-    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts, note: spec.note });
+    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts, note: spec.note, window: spec.window });
     const slide = pptx.addSlide();
     const top = addHeading(slide, 1, 1);
     place(layout.primitives, layout.width, layout.height, slide, top);

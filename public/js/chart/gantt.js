@@ -18,7 +18,7 @@ const INDENT = 14;
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
   showCritical = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
-  holidays = [], showLags = true, note = null,
+  holidays = [], showLags = true, note = null, window: picked = null,
 }) {
   // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
   // task can shrink the chart; its own bar is then cut at the edge.
@@ -35,12 +35,19 @@ export function layoutGantt({
     minN = Math.min(minN, toN(range.start));
     maxN = Math.max(maxN, toN(range.end));
   }
+  // A picked From or To sets that end of the chart exactly, with no padding. The other
+  // end stays automatic.
+  const fromSet = !!picked?.start;
+  const toSet = !!picked?.end;
+  if (fromSet) minN = toN(picked.start);
+  if (toSet) maxN = toN(picked.end);
+  if (maxN < minN) [minN, maxN] = fromSet ? [minN, minN + 30] : [maxN - 30, maxN];
   const todayN = toN(today);
   const span = maxN - minN + 1;
   const pad = Math.max(2, Math.round(span * 0.03));
-  const startN = minN - pad;
-  const roughPpd = zoom === 'fit' ? Math.max(0.3, (width - labelWidth) / (span + pad * 2)) : ZOOMS[zoom].ppd;
-  const endN = maxN + pad + Math.ceil(64 / roughPpd);
+  const startN = fromSet ? minN : minN - pad;
+  const roughPpd = zoom === 'fit' ? Math.max(0.3, (width - labelWidth) / (span + (fromSet ? 0 : pad) + (toSet ? 0 : pad))) : ZOOMS[zoom].ppd;
+  const endN = toSet ? maxN : maxN + pad + Math.ceil(64 / roughPpd);
   const days = endN - startN + 1;
 
   const fitPpd = Math.max(0.3, (width - labelWidth) / days);
@@ -197,22 +204,28 @@ export function layoutGantt({
     // A bar reaching past either end of the chart is cut there, with a mark saying it goes on.
     const fromN0 = toN(row.start);
     const toN1 = toN(row.end) + 1;
-    if (toN1 <= startN || fromN0 > endN) return;
+    // On a small tab of the chart's own color, so it reads on any bar in either theme.
+    const markY = y + ROW / 2;
+    const hit = { tip: row.tip, task: row.task };
+    const tab = (left, s) => [
+      { t: 'rect', x: left, y: markY - 8, w: 14, h: 16, r: 3, fill: pal.surface, stroke: pal.ink3, strokeWidth: 0.8, ...hit, name: `Continues: ${row.label}` },
+      { t: 'text', x: left + 7, y: markY - 1, s, size: 15, weight: 700, fill: pal.ink, anchor: 'middle', ...hit, name: `Continues: ${row.label} (mark)` },
+    ];
+    // Wholly outside the chart's dates: the row stays, empty, with a tab at the edge it's past.
+    if (toN1 <= startN) {
+      cutMarks.push(...tab(X(startN) + 1, '‹'));
+      return;
+    }
+    if (fromN0 > endN) {
+      cutMarks.push(...tab(X(endN + 1) - 15, '›'));
+      return;
+    }
     const cutLeft = fromN0 < startN;
     const cutRight = toN1 > endN + 1;
     const x = X(Math.max(fromN0, startN));
     const w = Math.max(3, (Math.min(toN1, endN + 1) - Math.max(fromN0, startN)) * ppd);
-    if (cutLeft || cutRight) {
-      // On a small tab of the chart's own color, so it reads on any bar in either theme.
-      const markY = y + ROW / 2;
-      const base = { tip: row.tip, task: row.task };
-      const tab = (left, s) => [
-        { t: 'rect', x: left, y: markY - 8, w: 14, h: 16, r: 3, fill: pal.surface, stroke: pal.ink3, strokeWidth: 0.8, ...base, name: `Continues: ${row.label}` },
-        { t: 'text', x: left + 7, y: markY - 1, s, size: 15, weight: 700, fill: pal.ink, anchor: 'middle', ...base, name: `Continues: ${row.label} (mark)` },
-      ];
-      if (cutLeft) cutMarks.push(...tab(x + 1, '‹'));
-      if (cutRight) cutMarks.push(...tab(x + w - 15, '›'));
-    }
+    if (cutLeft) cutMarks.push(...tab(x + 1, '‹'));
+    if (cutRight) cutMarks.push(...tab(x + w - 15, '›'));
     const barY = y + (showBaseline ? 5 : 7);
     const barH = showBaseline ? 14 : 16;
     const isCritical = showCritical && row.critical;

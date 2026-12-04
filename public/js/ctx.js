@@ -34,6 +34,7 @@ export const ctx = {
   taskId: null,
   collapsed: new Set(),
   hidden: new Set(), // tasks hidden from a project's charts, until the page reloads
+  dateWindow: new Map(), // { start, end } picked for a project's charts, by project id, until the page reloads
   filters: { search: '', poc: '', status: '' },
   actionFilters: { search: '', poc: '', status: '', showDone: true },
   gantt: { zoom: null, critical: true, baseline: false, detail: 'key', conflicts: true, holidays: true, lags: true },

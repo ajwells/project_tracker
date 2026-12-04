@@ -2,7 +2,7 @@
 // while the chart scrolls, by drawing each region as its own SVG.
 
 import { api, ctx } from '../ctx.js';
-import { fmtDate, fmtRange, fromN, h, hideTip, icon, plural, showTip, toN } from '../util.js';
+import { fmtDate, fmtRange, fromN, h, hideTip, icon, plural, showTip, toast, toN } from '../util.js';
 import { currentMode, makeText, PALETTES, projectColor, renderSvg, SCREEN_FONT, mix } from '../chart/core.js';
 import { hiddenIn, layoutGantt, portfolioRows, projectRows } from '../chart/gantt.js';
 import { layoutTimeline, portfolioGroups, projectGroups } from '../chart/timeline.js';
@@ -39,10 +39,74 @@ function portfolioSpan() {
 // The project's own hidden tasks (not what's under them), in outline order.
 const hiddenTasks = (project) => (project ? project.tasks.filter((t) => ctx.hidden.has(t.id)) : []);
 
-// "Tasks hidden" for an export's legend, counting everything under a hidden summary too.
-function hiddenNote(project) {
+// The From / To picked for a project's charts, or null when both are Auto.
+const windowOf = (project) => (project ? ctx.dateWindow.get(project.id) ?? null : null);
+
+// What an export's legend says it leaves out: hidden tasks, counting everything under a
+// hidden summary, and the picked dates.
+function exportNote(project) {
+  const parts = [];
   const count = project ? hiddenIn(project, ctx.hidden).size : 0;
-  return count ? `${plural(count, 'task')} hidden` : null;
+  if (count) parts.push(`${plural(count, 'task')} hidden`);
+  const picked = windowOf(project);
+  if (picked?.start && picked?.end) parts.push(fmtRange(picked.start, picked.end));
+  else if (picked?.start) parts.push(`From ${fmtDate(picked.start, true)}`);
+  else if (picked?.end) parts.push(`To ${fmtDate(picked.end, true)}`);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+// From and To boxes for a project's charts; empty is Auto. Typed dates apply on Enter, Tab
+// or leaving the box, as in the task panel, and picked dates at once.
+function windowFields(project) {
+  if (!project) return null;
+  const picked = windowOf(project) ?? {};
+  const apply = (key, value) => {
+    const next = { ...(windowOf(project) ?? {}), [key]: value || null };
+    if (next.start && next.end && next.start > next.end) {
+      toast('From has to be on or before To.', 'error');
+      ctx.render();
+      return;
+    }
+    if (next.start || next.end) ctx.dateWindow.set(project.id, next);
+    else ctx.dateWindow.delete(project.id);
+    ctx.render();
+  };
+  const box = (key, label) => {
+    const value = picked[key] ?? '';
+    const commit = (el) => {
+      el.typing = false;
+      if (el.value === value) return;
+      if (el.value && !/^(19|[2-9]\d)\d\d-/.test(el.value)) {
+        el.value = value;
+        toast('Enter a date with a four-digit year.', 'error');
+        return;
+      }
+      apply(key, el.value);
+    };
+    return h('label', { class: 'date-window' }, label, h('input', {
+      type: 'date', value, 'data-window': key, 'aria-label': `${label} date for the chart`,
+      onkeydown: (e) => {
+        if (e.key === 'Enter' || (e.key === 'Tab' && e.target.typing)) commit(e.target);
+        else if (/^\d$/.test(e.key) || ['Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.target.typing = true;
+      },
+      onchange: (e) => {
+        if (!e.target.typing) commit(e.target);
+      },
+      onblur: (e) => {
+        if (e.target.typing) commit(e.target);
+      },
+    }));
+  };
+  return h('span', { class: 'date-window-group' },
+    box('start', 'From'),
+    box('end', 'To'),
+    picked.start || picked.end ? h('button', {
+      class: 'btn', type: 'button', 'data-action': 'auto-dates', title: 'Fit the chart to its tasks again',
+      onclick: () => {
+        ctx.dateWindow.delete(project.id);
+        ctx.render();
+      },
+    }, 'Auto') : null);
 }
 
 // "2 hidden": brings back one hidden task, or all of them.
@@ -111,6 +175,7 @@ export function renderGanttView(view, project) {
       options.zoom = z;
       ctx.render();
     }, 'Zoom'),
+    windowFields(project),
     project ? checkbox('Critical path', options.critical, (v) => {
       options.critical = v;
       ctx.render();
@@ -162,7 +227,8 @@ export function renderGanttView(view, project) {
         holidays,
         showLags,
         multi: !project,
-        note: hiddenNote(project),
+        note: exportNote(project),
+        window: windowOf(project),
         build: (fn) => build(fn, ctx.collapsed),
       }),
     }, icon('image'), 'Copy for PowerPoint'));
@@ -194,6 +260,7 @@ export function renderGanttView(view, project) {
     today: ctx.data.today,
     selectedTask: ctx.taskId, // on screen only: exports draw their own charts
     range: heldRange(held),
+    window: windowOf(project),
   });
   mountGantt(scroller, layout, pal, rows, held, !!project);
   scroller.addEventListener('firstshow', () => {
@@ -500,6 +567,7 @@ export function renderTimelineView(view, project) {
       ctx.timelineConflicts = v;
       ctx.render();
     }),
+    windowFields(project),
     hiddenControl(project),
     h('span', { class: 'small muted', style: { flexBasis: ctx.isMobile() ? '100%' : 'auto' } }, 'Key items are milestones, top-level phases and tasks marked "Show on timeline".'),
     h('span', { class: 'spacer' }),
@@ -514,7 +582,8 @@ export function renderTimelineView(view, project) {
         today: ctx.data.today,
         multi: !project,
         showConflicts,
-        note: hiddenNote(project),
+        note: exportNote(project),
+        window: windowOf(project),
         build,
       }),
     }, icon('image'), 'Copy for PowerPoint'));
@@ -529,6 +598,7 @@ export function renderTimelineView(view, project) {
   const width = Math.max(card.clientWidth - 10, 760);
   const layout = layoutTimeline({
     groups, pal, text: makeText(SCREEN_FONT), width, today: ctx.data.today, legend: !project, selectedTask: ctx.taskId, showConflicts,
+    window: windowOf(project),
   });
   const svg = renderSvg(layout.primitives, { width: layout.width, height: layout.height, background: pal.surface, label: 'Timeline' });
   svg.style.maxWidth = 'none';
