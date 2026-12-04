@@ -389,3 +389,6 @@ dialog.wide { width: min(1000px, calc(100vw - 24px)); }
 .held-edit-list span { color: var(--ink-2); }
 .held-edit-list .bad, .held-edit-list .bad span { color: var(--bad); }
 .held-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.date-window-group { display: inline-flex; align-items: center; gap: 6px; }
+.date-window { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-2); }
+.date-window input { width: auto; padding-block: 3px; }

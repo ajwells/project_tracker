@@ -13,7 +13,7 @@ const STEM_LEVEL = 40;
 /**
  * groups: [{ label, color, items: [{ key, task, label, start, end, milestone, color, tip }] }]
  */
-export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null }) {
+export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null, window: picked = null }) {
   const margin = 20;
   const items = groups.flatMap((g) => g.items);
   const todayN = toN(today);
@@ -25,11 +25,16 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     minN = todayN;
     maxN = todayN + 60;
   }
-  // Snap to whole months so the band starts and ends cleanly.
+  // Snap to whole months so the band starts and ends cleanly, except where a picked From
+  // or To sets that end exactly.
+  if (picked?.start) minN = toN(picked.start);
+  if (picked?.end) maxN = toN(picked.end);
+  if (maxN < minN) [minN, maxN] = picked?.start ? [minN, minN + 30] : [maxN - 30, maxN];
   const s = ymd(minN);
   const e = ymd(maxN);
-  const startN = firstOfMonthN(s.y, s.m);
-  const endN = firstOfMonthN(e.y, e.m + 1) - 1;
+  const startN = picked?.start ? minN : firstOfMonthN(s.y, s.m);
+  const endN = picked?.end ? maxN : firstOfMonthN(e.y, e.m + 1) - 1;
+  const inView = (i) => toN(i.end) >= startN && toN(i.start) <= endN;
   const days = endN - startN + 1;
   const usable = width - margin * 2;
   const X = (n) => margin + ((n - startN) / days) * usable;
@@ -44,7 +49,7 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
 
   // ---- place milestone labels above the band, staggering to avoid overlap ----
   const milestones = items
-    .filter((i) => i.milestone)
+    .filter((i) => i.milestone && inView(i))
     .sort((a, b) => toN(a.end) - toN(b.end));
   const levels = [];
   const placed = milestones.map((m) => {
@@ -78,8 +83,9 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
   prims.band.push({ t: 'rect', x: margin, y: bandY, w: usable, h: BAND_H, r: 6, fill: pal.summary, name: 'Date band' });
   const bandInk = inkOn(pal.summary);
   const monthCells = [];
+  // A picked window can start or end mid-month: those months are cut to it.
   for (let c = { y: s.y, m: s.m }; firstOfMonthN(c.y, c.m) <= endN; c = c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 }) {
-    monthCells.push({ ...c, from: firstOfMonthN(c.y, c.m), to: firstOfMonthN(c.y, c.m + 1) });
+    monthCells.push({ ...c, from: Math.max(startN, firstOfMonthN(c.y, c.m)), to: Math.min(endN + 1, firstOfMonthN(c.y, c.m + 1)) });
   }
   const monthW = usable / Math.max(1, monthCells.length);
   const showAll = monthW >= 44;
