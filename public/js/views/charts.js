@@ -4,7 +4,7 @@
 import { api, ctx } from '../ctx.js';
 import { fmtDate, fmtRange, fromN, h, hideTip, icon, plural, showTip, toN } from '../util.js';
 import { currentMode, makeText, PALETTES, projectColor, renderSvg, SCREEN_FONT, mix } from '../chart/core.js';
-import { layoutGantt, portfolioRows, projectRows } from '../chart/gantt.js';
+import { hiddenIn, layoutGantt, portfolioRows, projectRows } from '../chart/gantt.js';
 import { layoutTimeline, portfolioGroups, projectGroups } from '../chart/timeline.js';
 import { openExportDialog } from '../export.js';
 import { heldEdit, previewEdit, proposeEdit } from '../held-edit.js';
@@ -34,6 +34,36 @@ function portfolioSpan() {
     start: dated.map((p) => p.summary.start).sort()[0] ?? null,
     end: dated.map((p) => p.summary.end).sort().at(-1) ?? null,
   };
+}
+
+// The project's own hidden tasks (not what's under them), in outline order.
+const hiddenTasks = (project) => (project ? project.tasks.filter((t) => ctx.hidden.has(t.id)) : []);
+
+// "Tasks hidden" for an export's legend, counting everything under a hidden summary too.
+function hiddenNote(project) {
+  const count = project ? hiddenIn(project, ctx.hidden).size : 0;
+  return count ? `${plural(count, 'task')} hidden` : null;
+}
+
+// "2 hidden": brings back one hidden task, or all of them.
+function hiddenControl(project) {
+  const tasks = hiddenTasks(project);
+  if (!tasks.length) return null;
+  return h('select', {
+    class: 'hidden-tasks',
+    'data-action': 'hidden',
+    'aria-label': 'Hidden tasks',
+    title: 'Tasks hidden from the charts until the page reloads',
+    onchange: (event) => {
+      const value = event.target.value;
+      if (value === '*') for (const t of tasks) ctx.hidden.delete(t.id);
+      else ctx.hidden.delete(value);
+      ctx.render();
+    },
+  },
+  h('option', { value: '', selected: true, disabled: true }, `${tasks.length} hidden`),
+  h('option', { value: '*' }, 'Show all'),
+  ...tasks.map((t) => h('option', { value: t.id }, `Show ${t.name}`)));
 }
 
 const conflictKey = (pal) => h('span', {}, h('i', { class: 'conflict-key', style: { background: pal.conflict, color: pal.surface } }, '!'), 'Conflict');
@@ -69,8 +99,9 @@ export function renderGanttView(view, project) {
   const holidays = options.holidays ? projectHolidays : [];
   const showLags = options.lags;
 
+  // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
-    ? projectRows(project, ctx.data, fn, collapsed)
+    ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden)
     : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
@@ -103,6 +134,7 @@ export function renderGanttView(view, project) {
       options.baseline = v;
       ctx.render();
     }) : null,
+    hiddenControl(project),
     h('span', { class: 'spacer' }),
     project ? h('button', {
       class: 'btn',
@@ -130,6 +162,7 @@ export function renderGanttView(view, project) {
         holidays,
         showLags,
         multi: !project,
+        note: hiddenNote(project),
         build: (fn) => build(fn, ctx.collapsed),
       }),
     }, icon('image'), 'Copy for PowerPoint'));
@@ -239,7 +272,11 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     }
     const key = event.target.closest?.('[data-task]')?.getAttribute('data-task');
     if (!key) return;
-    if (key.startsWith('toggle:')) {
+    if (key.startsWith('hide:')) {
+      ctx.hidden.add(key.slice(5));
+      hideTip();
+      ctx.render();
+    } else if (key.startsWith('toggle:')) {
       const raw = key.slice(7);
       const id = raw.startsWith('project:') ? raw.slice(8) : raw;
       if (ctx.collapsed.has(id)) ctx.collapsed.delete(id);
@@ -285,7 +322,8 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     };
     labels.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      if (event.target.closest?.('[data-task]')?.getAttribute('data-task')?.startsWith('toggle:')) return;
+      const control = event.target.closest?.('[data-task]')?.getAttribute('data-task') ?? '';
+      if (control.startsWith('toggle:') || control.startsWith('hide:')) return;
       const hit = rowAt(event.clientY);
       if (!hit) return;
       event.preventDefault();
@@ -447,7 +485,7 @@ export function renderTimelineView(view, project) {
   const pal = PALETTES[mode];
   const colorFn = (name) => projectColor(name, mode);
   const scope = ctx.timelineScope;
-  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data) : portfolioGroups(ctx.data, scope, fn));
+  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data, ctx.hidden) : portfolioGroups(ctx.data, scope, fn));
   const groups = build(colorFn);
   const hasItems = groups.some((g) => g.items.length);
   const showConflicts = ctx.timelineConflicts;
@@ -462,6 +500,7 @@ export function renderTimelineView(view, project) {
       ctx.timelineConflicts = v;
       ctx.render();
     }),
+    hiddenControl(project),
     h('span', { class: 'small muted', style: { flexBasis: ctx.isMobile() ? '100%' : 'auto' } }, 'Key items are milestones, top-level phases and tasks marked "Show on timeline".'),
     h('span', { class: 'spacer' }),
     h('button', {
@@ -475,6 +514,7 @@ export function renderTimelineView(view, project) {
         today: ctx.data.today,
         multi: !project,
         showConflicts,
+        note: hiddenNote(project),
         build,
       }),
     }, icon('image'), 'Copy for PowerPoint'));
