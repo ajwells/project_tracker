@@ -195,6 +195,23 @@ for (const [mode, saving] of [['browser storage', undefined], ['server storage',
       });
     });
 
+    // BUG-010: this used to be refused with "Finish cannot be before the start."
+    scenario('on a task tracked by dates, a start typed past the finish takes the finish along', async ({ page, saved }) => {
+      await page.select('.drawer [name=trackBy]', 'dates');
+      await soon(async () => assert.equal((await saved()).trackBy, 'dates'));
+      const before = await saved();
+      assert.equal(before.duration, 3);
+      await page.focus('.drawer [name=start]');
+      await type(page, '12102026'); // Thursday Dec 10, well past the finish
+      await page.keyboard.press('Enter');
+      await soon(async () => {
+        const s = await saved();
+        assert.deepEqual([s.start, s.finish, s.duration], ['2026-12-10', '2026-12-14', 3], 'Thu, Fri, Mon');
+        assert.equal(await value(page, '.drawer [name=end]'), '2026-12-14');
+      });
+      assert.doesNotMatch(await toastText(page), /before the start/, 'no error');
+    });
+
     scenario('years that are too short or too long are refused, and the date goes back', async ({ page, saved }) => {
       await page.focus('.drawer [name=start]');
       await type(page, '12012026');
