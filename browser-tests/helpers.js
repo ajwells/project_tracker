@@ -15,7 +15,9 @@ const CLOCK = pathToFileURL(join(ROOT, 'browser-tests', 'clock.js')).href;
 export { DEFAULT_TODAY };
 
 // Tests in a group run side by side, each with its own server and browser profile.
-export const CONCURRENCY = Number(process.env.BROWSER_TEST_CONCURRENCY) || Math.max(2, Math.min(16, Math.floor(availableParallelism() / 2)));
+// npm run test:browser also runs 4 files at a time, so a quarter of the cores, 2 to 4,
+// keeps a full run to under 100 node and Chrome processes; more made it slower (BUG-013).
+export const CONCURRENCY = Number(process.env.BROWSER_TEST_CONCURRENCY) || Math.max(2, Math.min(4, Math.floor(availableParallelism() / 4)));
 
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
