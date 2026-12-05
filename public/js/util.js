@@ -174,6 +174,14 @@ export function fmtRange(start, end) {
   return `${fmtDate(start, !sameYear)} – ${fmtDate(end, true)}`;
 }
 
+// A short range for a chart label: "Dec 1 – 3", or "Nov 30 – Dec 2" across months (FEAT-010).
+export function fmtSpan(start, end) {
+  if (start === end) return fmtDate(start);
+  const a = ymd(toN(start));
+  const b = ymd(toN(end));
+  return a.y === b.y && a.m === b.m ? `${fmtDate(start)} – ${b.d}` : `${fmtDate(start)} – ${fmtDate(end)}`;
+}
+
 export function fmtWhen(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -227,19 +235,22 @@ export const dayWord = (unit) => (unit === 'calendar' ? 'calendar day' : 'workin
 const daysOf = (n, unit) => plural(Math.abs(n), dayWord(unit));
 export const shortDuration = (n, unit) => `${n}${unit === 'calendar' ? 'cd' : 'd'}`;
 
-// A dependency in plain English: dep is { type, lag }, and each task is { name, milestone }.
+// A one-day milestone: one lasting several days (FEAT-010) starts and finishes like a task.
+const isPoint = (task) => !!task.milestone && !((task.duration | 0) > 1);
+
+// A dependency in plain English: dep is { type, lag }, and each task is { name, milestone, duration }.
 // A firm link is a rule both ways. Any other only sets the earliest date, so says so.
 export function describeDep(dep, successor, predecessor, firm = false) {
   const fromStart = dep.type === 'SS' || dep.type === 'SF';
   const toStart = dep.type === 'FS' || dep.type === 'SS';
-  const verb = successor.milestone ? 'falls' : toStart ? 'starts' : 'finishes';
-  const event = predecessor.milestone ? 'is reached' : fromStart ? 'starts' : 'finishes';
+  const verb = isPoint(successor) ? 'falls' : toStart ? 'starts' : 'finishes';
+  const event = isPoint(predecessor) ? 'is reached' : fromStart ? 'starts' : 'finishes';
   const lag = dep.lag | 0;
   const earliest = firm ? '' : 'no earlier than ';
   let when;
   if (lag > 0) when = `${earliest}${daysOf(lag, dep.lagUnit)} after`;
   else if (lag < 0) when = `${earliest}${daysOf(lag, dep.lagUnit)} before`;
-  else if (dep.type === 'FS' && !successor.milestone) when = dep.lagUnit === 'calendar' ? 'the calendar day after' : 'after';
+  else if (dep.type === 'FS' && !isPoint(successor)) when = dep.lagUnit === 'calendar' ? 'the calendar day after' : 'after';
   else when = earliest.trim();
   return `"${successor.name}" ${verb} ${when} "${predecessor.name}" ${event}.`;
 }

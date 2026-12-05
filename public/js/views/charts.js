@@ -303,7 +303,8 @@ function drawGhosts(body, moves, g, rows, pal) {
     const left = g.labelWidth + (toN(move.start) - g.startN) * g.ppd;
     const width = Math.max(3, (toN(move.end) - toN(move.start) + 1) * g.ppd);
     let shape;
-    if (move.milestone) {
+    // A milestone lasting several days (FEAT-010) has a ghost bar, like a task.
+    if (move.milestone && move.start === move.end) {
       const cx = left + g.ppd / 2;
       shape = document.createElementNS(NS, 'polygon');
       shape.setAttribute('points', `${cx},${cy - 8} ${cx + 8},${cy} ${cx},${cy + 8} ${cx - 8},${cy}`);
@@ -443,15 +444,20 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     // A milestone only moves: it has no finish of its own to drag.
     const resize = !info.milestone && info.right - startX <= EDGE;
     const barBox = target.getBBox();
-    const ghost = document.createElementNS('http://www.w3.org/2000/svg', info.milestone ? 'polygon' : 'rect');
-    if (info.milestone) {
+    const c = info.task.computed;
+    // A milestone lasting several days (FEAT-010) moves as a whole, with a bar-shaped ghost.
+    const point = info.milestone && c.start === c.end;
+    const ghost = document.createElementNS('http://www.w3.org/2000/svg', point ? 'polygon' : 'rect');
+    if (point) {
       const cx = barBox.x + barBox.width / 2;
       const cy = barBox.y + barBox.height / 2;
       const r = barBox.width / 2 + 2;
       ghost.setAttribute('points', `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`);
     } else {
-      ghost.setAttribute('y', barBox.y);
-      ghost.setAttribute('height', barBox.height);
+      // A ranged milestone's line is thin, so its ghost takes a bar's height around it.
+      const tall = info.milestone ? 16 : barBox.height;
+      ghost.setAttribute('y', barBox.y + barBox.height / 2 - tall / 2);
+      ghost.setAttribute('height', tall);
       ghost.setAttribute('rx', 4);
     }
     ghost.setAttribute('fill', 'none');
@@ -461,7 +467,6 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     ghost.setAttribute('pointer-events', 'none');
     let delta = 0;
     let moved = false;
-    const c = info.task.computed;
     // Moving a task tracked by dates moves both of them.
     const fieldsFor = (days) => {
       if (resize) return { end: fromN(toN(c.end) + days) };
@@ -503,7 +508,7 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
       showKnockOn();
       heldGhosts?.remove();
       const shift = delta * g.ppd;
-      if (info.milestone) {
+      if (point) {
         ghost.setAttribute('transform', `translate(${shift} 0)`);
       } else {
         ghost.setAttribute('x', resize ? info.left : info.left + shift);

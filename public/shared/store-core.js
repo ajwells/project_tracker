@@ -81,6 +81,9 @@ function cleanTrackBy(value) {
 }
 
 const MILESTONE_DATES = "A milestone has one date, so it can't be tracked by dates.";
+// How long a milestone lasts, in days: 0 is the usual one-day milestone, and a range is at
+// least two days, since one day is just a milestone (FEAT-010).
+const rangeLength = (days) => (days >= 2 ? Math.min(MAX_DURATION, days) : 0);
 
 // A finish that keeps the task's length from `start`, counted on its own clock.
 function finishKeepingLength(task, start, cal) {
@@ -362,7 +365,25 @@ export class StoreCore {
         task.finish = null;
         if (patch.start === undefined) task.startSet = false;
       }
-      if (patch.end !== undefined && !wantsDates) {
+      if (task.milestone && patch.end !== undefined && !wantsDates) {
+        // A milestone's optional Ends date sets how long it lasts (FEAT-010). Cleared, or on
+        // its start day, it's a one-day milestone again.
+        if (patch.end === null || patch.end === '') task.duration = 0;
+        else {
+          const end = toDayNumber(cleanDate(patch.end, 'Ends'));
+          const startOf = () => {
+            const schedule = this.#schedule(draft.projects);
+            if (schedule.cycle) throw cycleError(draft, schedule.cycle);
+            return toDayNumber(schedule.tasks.get(task.id).start);
+          };
+          if (end < startOf()) throw bad("Ends cannot be before the milestone's date.");
+          // Lasting days, it schedules like a task, so it can start a day later than a one-day
+          // milestone that sits at the end of its predecessor's day. Measure from where it will
+          // start, so it ends on the date typed.
+          task.duration = 2;
+          task.duration = rangeLength(durationClock(task, cal).count(startOf(), end));
+        }
+      } else if (patch.end !== undefined && !wantsDates) {
         const end = cleanDate(patch.end, 'Finish');
         const schedule = this.#schedule(draft.projects);
         if (schedule.cycle) throw cycleError(draft, schedule.cycle);
@@ -370,7 +391,8 @@ export class StoreCore {
         if (toDayNumber(end) < start) throw bad('Finish cannot be before the scheduled start.');
         if (!task.milestone) task.duration = Math.min(MAX_DURATION, Math.max(1, durationClock(task, cal).count(start, toDayNumber(end))));
       }
-      if (patch.milestone === true) task.duration = 0;
+      // Ticking Milestone makes a one-day milestone, unless the same change says how long it lasts.
+      if (patch.milestone === true && patch.end === undefined) task.duration = 0;
       if (patch.milestone === false && task.duration === 0) task.duration = 1;
       if (!isSummary) normalizeStatus(task, patch, prevStatus);
       if (task.status === 'complete' && prevStatus !== 'complete' && task.schedStart && patch.start === undefined) {
@@ -879,7 +901,7 @@ function historyView(draft, task) {
     startRule: task.startSet === false ? 'Follows links' : 'Set by hand',
     start: task.start,
     finish: task.trackBy === 'dates' ? task.finish : '',
-    duration: task.milestone ? 0 : task.duration,
+    duration: task.duration,
     durationUnit: task.durationUnit === 'calendar' ? 'Calendar days' : 'Working days',
     status: task.status,
     progress: task.progress,
@@ -1008,7 +1030,7 @@ function parseImportedTask(raw, where, taskIds) {
     startSet: trackBy === 'dates' || raw.startSet !== false,
     trackBy,
     finish,
-    duration: milestone ? 0 : cleanInt(raw.duration ?? 1, `${where} duration`, 0, MAX_DURATION),
+    duration: milestone ? rangeLength(cleanInt(raw.duration ?? 0, `${where} duration`, 0, MAX_DURATION)) : cleanInt(raw.duration ?? 1, `${where} duration`, 0, MAX_DURATION),
     durationUnit: cleanDayUnit(raw.durationUnit ?? 'working'),
     milestone,
     manual: !!raw.manual,

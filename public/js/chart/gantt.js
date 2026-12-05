@@ -1,7 +1,7 @@
 // Gantt layout: turns rows and links into drawing primitives split by region, so
 // the screen can pin the header and labels while exports draw them all at once.
 
-import { fmtDate, fmtRange, fromN, plural, shortDuration, toN, ymd } from '../util.js';
+import { fmtDate, fmtRange, fmtSpan, fromN, plural, shortDuration, toN, ymd } from '../util.js';
 import { conflictBadge, mix } from './core.js';
 import { axisBands, unitForScale, ZOOMS } from './scale.js';
 
@@ -236,7 +236,7 @@ export function layoutGantt({
     if (showConflicts && row.conflict) {
       // On the top left corner of the bar or diamond, clear of an arrow coming into its
       // middle, and moved in where the label column would cover it.
-      const left = row.kind === 'milestone' ? X(toN(row.end)) + ppd / 2 - 5 : x + 1;
+      const left = row.kind === 'milestone' ? X(Math.max(toN(row.start), startN)) + ppd / 2 - 5 : x + 1;
       rings.push(...conflictBadge(Math.max(left, labelWidth + 8), barY - 1, pal, base, 7));
     }
     if (isSelected && row.kind !== 'milestone') {
@@ -246,15 +246,28 @@ export function layoutGantt({
     if (row.kind === 'milestone') {
       const cx = X(toN(row.end)) + ppd / 2;
       const cy = barY + barH / 2;
-      if (isSelected) rings.push({ t: 'diamond', cx, cy, r: 11, fill: 'none', stroke: pal.selected, strokeWidth: 2, ...base, selected: 'ring' });
-      const geo = { left: cx - 7, right: cx + 7, cy };
+      // One lasting several days (FEAT-010): a diamond at each end, joined by a line.
+      const ranged = row.start !== row.end;
+      const sx = ranged ? X(Math.max(toN(row.start), startN)) + ppd / 2 : cx;
+      if (isSelected) {
+        rings.push({ t: 'diamond', cx, cy, r: 11, fill: 'none', stroke: pal.selected, strokeWidth: 2, ...base, selected: 'ring' });
+        if (ranged) rings.push({ t: 'diamond', cx: sx, cy, r: 11, fill: 'none', stroke: pal.selected, strokeWidth: 2, ...base, selected: 'ring' });
+      }
+      const geo = { left: sx - 7, right: cx + 7, cy };
       geometry.set(row.key, geo);
+      const fill = row.progress >= 100 ? pal.ink2 : row.color;
+      const stroke = { stroke: pathColor ?? pal.surface, strokeWidth: pathColor ? 2 : 1 };
+      if (ranged) {
+        regions.body.push(
+          { t: 'rect', x: sx, y: cy - 1.5, w: cx - sx, h: 3, fill, ...base, drag: row.drag, name: `Milestone span: ${row.label}` },
+          { t: 'diamond', cx: sx, cy, r: 7, fill, ...stroke, ...base, drag: row.drag, name: `Milestone start: ${row.label}` },
+        );
+      }
       regions.body.push({
-        t: 'diamond', cx, cy, r: 7, fill: row.progress >= 100 ? pal.ink2 : row.color,
-        stroke: pathColor ?? pal.surface, strokeWidth: pathColor ? 2 : 1, ...base, drag: row.drag, name: `Milestone: ${row.label}`,
+        t: 'diamond', cx, cy, r: 7, fill, ...stroke, ...base, drag: row.drag, name: `Milestone: ${row.label}`,
       });
       const room = totalW - (cx + 19);
-      const label = text.truncate(fmtDate(row.end), room, 11);
+      const label = text.truncate(ranged ? fmtSpan(row.start, row.end) : fmtDate(row.end), room, 11);
       // Where its date ends, so a lead or lag label beside it can start after it.
       if (label) geo.clearRight = cx + 19 + text.width(label, 11);
       if (label) regions.body.push({ t: 'text', x: cx + 19, y: cy, s: label, size: 11, fill: pal.ink2 });

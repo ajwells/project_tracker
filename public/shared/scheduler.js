@@ -99,11 +99,17 @@ function makeClock(holidays, workWeekends) {
 
 const EVERY_DAY = { ...makeClock(new Set(), true), calendarUnit: true };
 
-// What a task's duration counts on. A milestone has no duration, so it keeps to working days.
-export const durationClock = (task, cal) => (task.durationUnit === 'calendar' && !task.milestone ? cal.calendarDays : cal);
+// A milestone that lasts several days (FEAT-010): it has a length, and schedules like a
+// task, links included. One with no length is the usual one-day milestone.
+export const isRangedMilestone = (task) => !!task.milestone && (task.duration | 0) > 1;
+// A one-day milestone: the only kind that sits at the end of the day it lands on.
+const isPointMilestone = (task) => !!task.milestone && !isRangedMilestone(task);
+
+// What a task's duration counts on. A one-day milestone has no duration, so it keeps to working days.
+export const durationClock = (task, cal) => (task.durationUnit === 'calendar' && !isPointMilestone(task) ? cal.calendarDays : cal);
 const lagClock = (dep, cal) => (dep.lagUnit === 'calendar' ? cal.calendarDays : cal);
 
-const spanOf = (task) => (task.milestone ? 0 : Math.max(1, task.duration | 0) - 1);
+const spanOf = (task) => (isPointMilestone(task) ? 0 : Math.max(1, task.duration | 0) - 1);
 
 export const isFirmLead = (dep) => (dep.type === 'SS' || dep.type === 'SF') && (dep.lag | 0) < 0;
 
@@ -264,7 +270,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     const pinned = task.manual || task.status === 'complete' || byDates;
     const deps = effectiveDeps.get(id);
     const followsLinks = !pinned && task.startSet === false && deps.length > 0;
-    const shape = { milestone: !!task.milestone, span, clock };
+    const shape = { milestone: isPointMilestone(task), span, clock };
     let start = followsLinks ? -Infinity : requested;
     let driverId = null;
     let linkStart = null;
@@ -470,7 +476,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       projectId: project.id,
       start: toIso(d.start),
       end: toIso(d.end),
-      duration: task.milestone ? 0 : d.shape.span + 1,
+      duration: isPointMilestone(task) ? 0 : d.shape.span + 1,
       isSummary: false,
       status,
       progress: task.progress,

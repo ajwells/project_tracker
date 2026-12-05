@@ -342,7 +342,7 @@ function randomSource(seed) {
 }
 
 // A random plan using everything a task can be. Repeatable from its seed.
-function randomPlan(seed, { calendars = [{}], summaries = false, dates = false }) {
+function randomPlan(seed, { calendars = [{}], summaries = false, dates = false, ranged = false }) {
   const random = randomSource(seed);
   const projects = calendars.map((calendar, i) => project(`p${i}`, [], calendar));
   const ids = [];
@@ -367,6 +367,9 @@ function randomPlan(seed, { calendars = [{}], summaries = false, dates = false }
       fields.startSet = true;
       fields.finish = toIso(toDayNumber(fields.start) + fields.duration);
     }
+    // Milestones lasting several days (FEAT-010). Drawn only with the option on, so the
+    // other plans stay the same for each seed.
+    if (ranged && milestone && random(2) === 0) fields.duration = 2 + random(10);
     p.tasks.push(task(`t${i}`, fields));
     ids.push(`t${i}`);
   }
@@ -385,6 +388,7 @@ for (const [label, options] of [
   ['holidays', { calendars: [{ holidays: ['2026-05-25', '2026-07-03'] }, {}] }],
   ['tasks tracked by dates', { dates: true }],
   ['summary tasks', { summaries: true }],
+  ['milestones lasting several days', { calendars: [{}, {}], ranged: true }],
   ['all of it', { calendars: [{}, { workWeekends: true }], summaries: true, dates: true }],
 ]) {
   test(`random plans with large leads and lags match real slips: ${label}`, () => {
