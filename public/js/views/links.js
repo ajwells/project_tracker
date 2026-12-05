@@ -54,10 +54,11 @@ export function renderLinks(view, project) {
     addButton);
 
   if (!project) {
-    if (!all.length) return view.append(emptyState());
+    const shown = ctx.portfolioLinks();
+    if (!shown.length) return view.append(emptyState());
     return view.append(
-      h('div', { class: 'section-title' }, h('h2', {}, plural(all.length, 'cross-project link')), addButton),
-      linkTable(all, mode, 'links:all'),
+      h('div', { class: 'section-title' }, h('h2', {}, plural(shown.length, 'cross-project link')), addButton),
+      linkTable(shown, mode, 'links:all'),
     );
   }
 

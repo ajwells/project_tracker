@@ -29,7 +29,7 @@ function subtitleFor(project) {
 }
 
 function portfolioSpan() {
-  const dated = ctx.data.projects.filter((p) => p.summary.start);
+  const dated = ctx.portfolioProjects().filter((p) => p.summary.start);
   return {
     start: dated.map((p) => p.summary.start).sort()[0] ?? null,
     end: dated.map((p) => p.summary.end).sort().at(-1) ?? null,
@@ -168,7 +168,7 @@ export function renderGanttView(view, project) {
   // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
     ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden)
-    : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed }));
+    : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed, projects: ctx.portfolioProjects() }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
 
@@ -561,7 +561,7 @@ export function renderTimelineView(view, project) {
   const pal = PALETTES[mode];
   const colorFn = (name) => projectColor(name, mode);
   const scope = ctx.timelineScope;
-  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data, ctx.hidden) : portfolioGroups(ctx.data, scope, fn));
+  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data, ctx.hidden) : portfolioGroups(ctx.data, scope, fn, ctx.portfolioProjects()));
   const groups = build(colorFn);
   const hasItems = groups.some((g) => g.items.length);
   const showConflicts = ctx.timelineConflicts;

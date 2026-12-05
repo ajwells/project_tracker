@@ -263,8 +263,9 @@ export function projectGroups(project, scope, colorFn, state, hidden = new Set()
   return [{ label: project.name, color, items }];
 }
 
-export function portfolioGroups(state, scope, colorFn) {
-  return state.projects
+// `projects` is the ones on show; `state` stays whole, for looking up any task.
+export function portfolioGroups(state, scope, colorFn, projects = state.projects) {
+  return projects
     .filter((p) => p.tasks.length)
     .map((project) => {
       const color = colorFn(project.color);

@@ -34,6 +34,7 @@ export const ctx = {
   taskId: null,
   collapsed: new Set(),
   hidden: new Set(), // tasks hidden from a project's charts, until the page reloads
+  showHiddenProjects: false, // "Show N hidden projects" on All projects, until the page reloads
   dateWindow: new Map(), // { start, end } picked for a project's charts, by project id, until the page reloads
   filters: { search: '', poc: '', status: '' },
   actionFilters: { search: '', poc: '', status: '', showDone: true },
@@ -57,6 +58,19 @@ export const ctx = {
 
   project(id) {
     return ctx.data.projects.find((p) => p.id === id);
+  },
+  // What All projects shows: hidden projects stay out unless asked for. Their own
+  // pages, and the schedule's links to them, are left alone.
+  portfolioProjects() {
+    return ctx.showHiddenProjects ? ctx.data.projects : ctx.data.projects.filter((p) => !p.hidden);
+  },
+  hiddenProjectCount() {
+    return ctx.data.projects.filter((p) => p.hidden).length;
+  },
+  // Cross-project links with both ends on show, so a count matches what's listed.
+  portfolioLinks() {
+    const shown = new Set(ctx.portfolioProjects().map((p) => p.id));
+    return ctx.data.crossLinks.filter((l) => shown.has(l.fromProjectId) && shown.has(l.toProjectId));
   },
   findTask(id) {
     for (const project of ctx.data.projects) {

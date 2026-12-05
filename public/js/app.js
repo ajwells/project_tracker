@@ -65,22 +65,41 @@ addEventListener('hashchange', () => {
 
 // ---- sidebar ----------------------------------------------------------------
 
+// The sidebar is redrawn on every change, so the Hidden group remembers being opened.
+let hiddenGroupOpen = false;
+
 function renderSidebar(route) {
   const mode = currentMode();
   const { projects } = ctx.data;
+  const navItem = (p) => h('a', {
+    class: 'nav-item',
+    href: `#/p/${p.id}/${route.projectId ? route.tab : 'tasks'}`,
+    'aria-current': route.projectId === p.id ? 'page' : null,
+  },
+  h('span', { class: 'dot', style: { background: projectColor(p.color, mode) } }),
+  h('span', { class: 'truncate' }, p.name),
+  p.summary.lateCount ? h('span', { class: 'count', title: `${plural(p.summary.lateCount, 'late task')}` }, p.summary.lateCount) : null);
+  // Hidden projects sit out of the way at the bottom, but their own pages still open.
+  // The group opens while one of them is the page being shown.
+  const hidden = projects.filter((p) => p.hidden);
+  const hiddenGroup = hidden.length
+    ? h('details', {
+      class: 'nav-hidden',
+      open: hiddenGroupOpen || hidden.some((p) => p.id === route.projectId),
+      ontoggle: (event) => {
+        hiddenGroupOpen = event.target.open;
+      },
+    },
+      h('summary', { class: 'nav-label' }, `Hidden (${hidden.length})`),
+      hidden.map(navItem))
+    : null;
   sidebar.replaceChildren(
     h('div', { class: 'brand' }, h('img', { src: logo, alt: '' }), 'Project Tracker'),
     h('a', { class: 'nav-item', href: '#/', 'aria-current': !route.projectId ? 'page' : null }, icon('grid'), 'All projects'),
     h('div', { class: 'nav-label' }, 'Projects',
       h('button', { class: 'btn ghost icon', style: { minHeight: '26px', minWidth: '26px', padding: '2px' }, 'aria-label': 'New project', title: 'New project', onclick: () => openProjectDialog() }, icon('plus'))),
-    ...projects.map((p) => h('a', {
-      class: 'nav-item',
-      href: `#/p/${p.id}/${route.projectId ? route.tab : 'tasks'}`,
-      'aria-current': route.projectId === p.id ? 'page' : null,
-    },
-    h('span', { class: 'dot', style: { background: projectColor(p.color, mode) } }),
-    h('span', { class: 'truncate' }, p.name),
-    p.summary.lateCount ? h('span', { class: 'count', title: `${plural(p.summary.lateCount, 'late task')}` }, p.summary.lateCount) : null)),
+    ...projects.filter((p) => !p.hidden).map(navItem),
+    hiddenGroup,
     h('div', { class: 'side-foot' },
       h('button', { class: 'nav-item', onclick: openImportDialog }, icon('upload'), 'Import projects'),
       h('a', { class: 'nav-item', href: '/api/export', download: true, onclick: exportFromBrowser }, icon('download'), 'Export all projects'),
@@ -167,8 +186,19 @@ function renderMain(route) {
     main.replaceChildren(header('Project Tracker', null), view);
     renderEmpty(view);
   } else {
+    const hiddenCount = ctx.hiddenProjectCount();
+    // Brings hidden projects back on every All projects tab, until the page reloads.
+    const showHidden = hiddenCount ? h('label', { class: 'check', style: { alignItems: 'center' } },
+      h('input', {
+        type: 'checkbox', name: 'showHiddenProjects', checked: ctx.showHiddenProjects, style: { marginTop: 0 },
+        onchange: (event) => {
+          ctx.showHiddenProjects = event.target.checked;
+          ctx.render();
+        },
+      }),
+      `Show ${plural(hiddenCount, 'hidden project')}`) : null;
     main.replaceChildren(
-      header('All projects', plural(ctx.data.projects.length, 'project')),
+      header('All projects', plural(ctx.portfolioProjects().length, 'project'), showHidden),
       tabs(PORTFOLIO_TABS, route.tab, (k) => `#/portfolio/${k}`),
       view,
     );

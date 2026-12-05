@@ -7,7 +7,8 @@ const openActions = (project) => project.actions.filter((a) => a.status !== 'com
 
 export function renderOverview(view) {
   const mode = currentMode();
-  const { projects, crossLinks } = ctx.data;
+  const projects = ctx.portfolioProjects();
+  const crossLinks = ctx.portfolioLinks();
   const sum = (key) => projects.reduce((total, p) => total + p.summary[key], 0);
   const tile = (value, label) => h('div', { class: 'card tile' }, h('div', { class: 'v' }, value), h('div', { class: 'k' }, label));
 
