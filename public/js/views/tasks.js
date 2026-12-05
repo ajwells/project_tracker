@@ -117,7 +117,8 @@ export function renderTasks(view, project) {
     h('td', { 'data-label': 'Health' }, healthPill(c.health)),
     h('td', { class: 'nowrap num', 'data-label': 'Start' }, fmtDate(c.start)),
     h('td', { class: 'nowrap num', 'data-label': 'Finish' }, fmtDate(c.end)),
-    h('td', { class: 'num hide-card', style: { textAlign: 'right' }, title: task.milestone ? null : plural(c.duration, dayWord(task.durationUnit)) }, task.milestone ? '—' : shortDuration(c.duration, task.durationUnit)),
+    // A one-day milestone has no length; one lasting several days shows it like a task (FEAT-010).
+    h('td', { class: 'num hide-card', style: { textAlign: 'right' }, title: c.duration ? plural(c.duration, dayWord(task.durationUnit)) : null }, task.milestone && !c.duration ? '—' : shortDuration(c.duration, task.durationUnit)),
     h('td', { 'data-label': 'Progress' },
       h('div', { class: 'mini-progress' },
         h('div', { class: 'progress' }, h('i', { style: { width: `${c.progress}%`, background: color } })),

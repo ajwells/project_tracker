@@ -55,6 +55,7 @@ function buildDrawer({ project, task }) {
   const summary = c.isSummary;
   const done = c.status === 'complete';
   const byDates = task.trackBy === 'dates' && !task.milestone && !summary;
+  const ranged = task.milestone && task.duration > 1;
   const holdsLinksBack = !summary && !done && !byDates && !task.manual && task.startSet !== false && c.linkStart && c.linkStart < c.start;
 
   const input = (name, value, type = 'text', extra = {}) => h('input', {
@@ -93,10 +94,15 @@ function buildDrawer({ project, task }) {
       patch(fields);
     }
   };
-  const dateInput = (name, actual, disabled) => {
+  // `optional`: may be left empty, and emptying it saves that (a milestone's Ends date).
+  const dateInput = (name, actual, disabled, { optional = false } = {}) => {
     const value = held?.fields[name] ?? held?.preview.self[name] ?? actual;
     const commit = (el) => {
       el.typing = false;
+      if (!el.value && optional && value) {
+        patch({ [name]: '' });
+        return;
+      }
       if (!el.value || el.value === value) return;
       if (!/^(19|[2-9]\d)\d\d-/.test(el.value)) {
         el.value = value;
@@ -106,7 +112,7 @@ function buildDrawer({ project, task }) {
       proposeDate(el, name);
     };
     return h('input', {
-      type: 'date', name, value, disabled, required: true,
+      type: 'date', name, value, disabled, required: !optional,
       onkeydown: (e) => {
         if (e.key === 'Enter' || (e.key === 'Tab' && e.target.typing)) commit(e.target);
         else if (/^\d$/.test(e.key) || ['Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.target.typing = true;
@@ -139,9 +145,11 @@ function buildDrawer({ project, task }) {
       h('option', { value: 'duration', selected: !byDates }, 'Duration (dates fill in)'),
       h('option', { value: 'dates', selected: byDates }, 'Dates (duration fills in)')), 'full'),
     field(task.milestone ? 'Date' : 'Start', dateInput('start', c.start, summary)),
+    // A milestone can last several days (FEAT-010): left empty, it's one day.
+    task.milestone ? field('Ends', dateInput('end', ranged ? c.end : '', false, { optional: true })) : null,
     task.milestone ? null : field('Finish', dateInput('end', c.end, summary || !byDates)),
     task.milestone ? null : field(summary ? 'Working days' : 'Duration', input('duration', held?.preview.self.duration ?? c.duration, 'number', { min: 1, max: 3650, disabled: summary || byDates })),
-    summary || task.milestone ? null : field('Counted in', h('select', { name: 'durationUnit', onchange: (e) => patch({ durationUnit: e.target.value }) },
+    summary || (task.milestone && !ranged) ? null : field('Counted in', h('select', { name: 'durationUnit', onchange: (e) => patch({ durationUnit: e.target.value }) },
       h('option', { value: 'working', selected: task.durationUnit !== 'calendar' }, 'Working days'),
       h('option', { value: 'calendar', selected: task.durationUnit === 'calendar' }, 'Calendar days'))),
     held ? heldEditCard(held, task) : null,

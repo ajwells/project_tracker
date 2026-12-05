@@ -1,7 +1,7 @@
 // Timeline layout: a presentation-style view. A date band runs across the middle,
 // milestones stand above it, and phases and key tasks hang below in tidy lanes.
 
-import { firstOfMonthN, fmtDate, monthName, toN, ymd } from '../util.js';
+import { firstOfMonthN, fmtDate, fmtSpan, monthName, toN, ymd } from '../util.js';
 import { conflictBadge, inkOn } from './core.js';
 import { conflictLines, hiddenIn, inConflict, visibleSpan, whereIn } from './gantt.js';
 
@@ -59,11 +59,17 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
   const whereH = showWhere && milestones.some((m) => m.where) ? 16 : 0;
   const step = STEM_LEVEL + whereH;
   const placed = milestones.map((m) => {
-    const cx = X(toN(m.end) + 0.5);
-    const dateLabel = fmtDate(m.end);
-    const name = text.truncate(m.label, 170, 12.5, 600);
+    // One lasting several days (FEAT-010) spans from sx to ex, its label centred over a
+    // bracket; a one-day milestone has sx = ex = cx.
+    const ranged = m.start && m.start !== m.end;
+    const ex = X(Math.min(toN(m.end), endN) + 0.5);
+    const sx = ranged ? X(Math.max(toN(m.start), startN) + 0.5) : ex;
+    const cx = (sx + ex) / 2;
+    const dateLabel = ranged ? fmtSpan(m.start, m.end) : fmtDate(m.end);
+    const name = text.truncate(m.label, Math.max(170, ex - sx), 12.5, 600);
     const where = whereH && m.where ? text.truncate(m.where, 200, 10.5) : '';
-    const w = Math.max(text.width(name, 12.5, 600), text.width(dateLabel, 11), where ? text.width(where, 10.5) : 0) + 10;
+    // Staggering counts the whole range, so a neighbour's label can't sit over it.
+    const w = Math.max(text.width(name, 12.5, 600), text.width(dateLabel, 11), where ? text.width(where, 10.5) : 0, ex - sx) + 10;
     let left = cx - w / 2;
     left = Math.max(margin, Math.min(left, width - margin - w));
     let level = levels.findIndex((end) => left >= end + 8);
@@ -72,7 +78,7 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
       levels.push(0);
     }
     levels[level] = left + w;
-    return { m, cx, name, where, dateLabel, left, w, level };
+    return { m, cx, sx, ex, ranged, name, where, dateLabel, left, w, level };
   });
   const aboveH = placed.length ? 18 + levels.length * step : 8;
   const bandY = titleH + aboveH;
@@ -81,7 +87,15 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
   for (const p of placed) {
     const labelCy = bandY - 18 - p.level * step - 16 - whereH;
     const anchorX = Math.max(p.left + p.w / 2, Math.min(p.cx, p.left + p.w / 2));
-    prims.above.push({ t: 'line', x1: p.cx, y1: labelCy + 16 + whereH, x2: p.cx, y2: bandY, stroke: pal.gridStrong, width: 1 });
+    const stemTop = labelCy + 16 + whereH;
+    if (p.ranged) {
+      // A bracket under the label, from its start to its end, with a stem down to each diamond.
+      prims.above.push({ t: 'route', points: [[p.sx, stemTop + 6], [p.sx, stemTop], [p.ex, stemTop], [p.ex, stemTop + 6]], stroke: pal.ink3, width: 1.2, fill: 'none', name: `Range: ${p.m.label}` });
+      prims.above.push({ t: 'line', x1: p.sx, y1: stemTop + 6, x2: p.sx, y2: bandY, stroke: pal.gridStrong, width: 1 });
+      prims.above.push({ t: 'line', x1: p.ex, y1: stemTop + 6, x2: p.ex, y2: bandY, stroke: pal.gridStrong, width: 1 });
+    } else {
+      prims.above.push({ t: 'line', x1: p.cx, y1: stemTop, x2: p.cx, y2: bandY, stroke: pal.gridStrong, width: 1 });
+    }
     prims.above.push({ t: 'text', x: anchorX, y: labelCy - 7, s: p.name, size: 12.5, weight: 600, fill: selectedTask && p.m.task === selectedTask ? pal.selected : pal.ink, anchor: 'middle', tip: p.m.tip, task: p.m.task, name: p.m.label });
     if (p.where) prims.above.push({ t: 'text', x: anchorX, y: labelCy + 9, s: p.where, size: 10.5, fill: p.m.color, anchor: 'middle', tip: p.m.tip, task: p.m.task, name: `Where: ${p.m.where}` });
     prims.above.push({ t: 'text', x: anchorX, y: labelCy + 8 + whereH, s: p.dateLabel, size: 11, fill: pal.ink2, anchor: 'middle', tip: p.m.tip, task: p.m.task });
@@ -114,9 +128,14 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     }
   });
   for (const p of placed) {
-    prims.band.push({ t: 'diamond', cx: p.cx, cy: bandY, r: 7.5, fill: p.m.color, stroke: pal.surface, strokeWidth: 1.5, tip: p.m.tip, task: p.m.task, name: `Milestone: ${p.m.label}` });
-    if (selectedTask && p.m.task === selectedTask) prims.band.push({ t: 'diamond', cx: p.cx, cy: bandY, r: 12, fill: 'none', stroke: pal.selected, strokeWidth: 2, tip: p.m.tip, task: p.m.task, selected: 'ring' });
-    if (showConflicts && p.m.conflict) prims.band.push(...conflictBadge(p.cx - 7, bandY - 7, pal, { tip: p.m.tip, task: p.m.task }, 6));
+    if (p.ranged) {
+      prims.band.push({ t: 'rect', x: p.sx, y: bandY - 1.5, w: p.ex - p.sx, h: 3, fill: p.m.color, tip: p.m.tip, task: p.m.task, name: `Milestone span: ${p.m.label}` });
+      prims.band.push({ t: 'diamond', cx: p.sx, cy: bandY, r: 7.5, fill: p.m.color, stroke: pal.surface, strokeWidth: 1.5, tip: p.m.tip, task: p.m.task, name: `Milestone start: ${p.m.label}` });
+      if (selectedTask && p.m.task === selectedTask) prims.band.push({ t: 'diamond', cx: p.sx, cy: bandY, r: 12, fill: 'none', stroke: pal.selected, strokeWidth: 2, tip: p.m.tip, task: p.m.task, selected: 'ring' });
+    }
+    prims.band.push({ t: 'diamond', cx: p.ex, cy: bandY, r: 7.5, fill: p.m.color, stroke: pal.surface, strokeWidth: 1.5, tip: p.m.tip, task: p.m.task, name: `Milestone: ${p.m.label}` });
+    if (selectedTask && p.m.task === selectedTask) prims.band.push({ t: 'diamond', cx: p.ex, cy: bandY, r: 12, fill: 'none', stroke: pal.selected, strokeWidth: 2, tip: p.m.tip, task: p.m.task, selected: 'ring' });
+    if (showConflicts && p.m.conflict) prims.band.push(...conflictBadge(p.sx - 7, bandY - 7, pal, { tip: p.m.tip, task: p.m.task }, 6));
   }
 
   // ---- bars below the band: a section per phase, each packed into its own lanes ----
