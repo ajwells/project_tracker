@@ -7,9 +7,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DEFAULT_TODAY, pinToday } from './clock.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CLOCK = pathToFileURL(join(ROOT, 'browser-tests', 'clock.js')).href;
+export { DEFAULT_TODAY };
 
 // Tests in a group run side by side, each with its own server and browser profile.
 export const CONCURRENCY = Number(process.env.BROWSER_TEST_CONCURRENCY) || Math.max(2, Math.min(16, Math.floor(availableParallelism() / 2)));
@@ -97,14 +100,17 @@ export async function startServer(options = {}) {
   }
 }
 
-async function launchServer({ dataFile, saving, port, firmLeads, steadyPort }) {
+// `today` pins the server's clock to that day (BUG-008); null leaves it on the real one.
+async function launchServer({ dataFile, saving, port, firmLeads, steadyPort, today = DEFAULT_TODAY }) {
   const usedPort = port ?? await freePort(steadyPort);
   const env = { ...process.env, PORT: String(usedPort), DATA_FILE: dataFile, APP_PASSWORD: '' };
   delete env.SAVE_DATA;
   if (saving !== undefined) env.SAVE_DATA = String(saving);
   delete env.FIRM_LEADS;
   if (firmLeads !== undefined) env.FIRM_LEADS = String(firmLeads);
-  const child = spawn(process.execPath, ['index.js'], { cwd: ROOT, env });
+  delete env.TEST_TODAY;
+  if (today) env.TEST_TODAY = today;
+  const child = spawn(process.execPath, today ? ['--import', CLOCK, 'index.js'] : ['index.js'], { cwd: ROOT, env });
   running.add(child);
   child.once('exit', () => running.delete(child));
   // A killed process reports a signal instead of an exit code, on Windows too.
@@ -142,9 +148,11 @@ const EXPECTED_NOISE = /ERR_CONNECTION_(RESET|REFUSED)|ERR_INCOMPLETE_CHUNKED|st
 
 // A page in its own browser profile, so nothing carries over from another test. It
 // records script errors, which the check below turns into a test failure.
-export async function newPage(browser, viewport = { width: 1280, height: 1100 }) {
+// `today` pins the page's clock to that day before anything loads (BUG-008); null leaves it.
+export async function newPage(browser, viewport = { width: 1280, height: 1100 }, { today = DEFAULT_TODAY } = {}) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  if (today) await page.evaluateOnNewDocument(pinToday, today);
   await page.setViewport(viewport);
   page.problems = [];
   page.on('pageerror', (error) => page.problems.push(error.message));
@@ -216,10 +224,10 @@ export const openTask = async (page, name) => {
 };
 
 // One test's whole world: a server, a page with these projects, and its clean-up.
-export async function openApp(browser, { saving, projects, hash, viewport, firmLeads } = {}) {
+export async function openApp(browser, { saving, projects, hash, viewport, firmLeads, today = DEFAULT_TODAY } = {}) {
   const temp = tempFolder();
-  const server = await startServer({ dataFile: join(temp.folder, 'store.json'), saving, firmLeads });
-  const page = await newPage(browser, viewport);
+  const server = await startServer({ dataFile: join(temp.folder, 'store.json'), saving, firmLeads, today });
+  const page = await newPage(browser, viewport, { today });
   if (projects) await loadProjects(page, server.url, projects, hash);
   return {
     server,
