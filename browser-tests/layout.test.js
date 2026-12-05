@@ -307,7 +307,7 @@ describe('the task panel and the page', { concurrency: CONCURRENCY }, () => {
     assert.match(await page.$eval('.drawer-body', (d) => d.textContent), /later than its firm link to "pred" allows/);
     assert.ok(await page.$('.drawer-body .callout.bad'));
     assert.match(await page.$eval('.drawer-body', (d) => d.textContent), /At risk/);
-  });
+  }, { today: '2026-11-23' }); // the day it was written, while "succ" (Nov 30) was still ahead (BUG-008)
 
   scenario('a firm link says how it differs from the standard', WIDE, '#/p/proj/tasks', async (page) => {
     await openTask(page, 'succ');
