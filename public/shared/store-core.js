@@ -224,6 +224,8 @@ export class StoreCore {
       // Only new tasks and links use this, so changing it moves nothing.
       if (input.defaultDayUnit !== undefined) project.defaultDayUnit = cleanDayUnit(input.defaultDayUnit);
       if (input.planning !== undefined) setPlanning(project, !!input.planning);
+      // Only All projects reads this; the schedule and links don't change.
+      if (input.hidden !== undefined) setHidden(project, cleanHidden(input.hidden));
       project.updatedAt = new Date().toISOString();
       return id;
     }, { actor: cleanActor(input.actor), cause: 'the project calendar' });
@@ -791,6 +793,16 @@ function dropDeps(task, removed, reason, actor) {
 export const MERGE_WINDOW_MS = 10 * 60 * 1000;
 const MAX_STEPS = 100;
 
+// Kept only while true, like planning, so visible projects' data doesn't change.
+function cleanHidden(value) {
+  if (typeof value !== 'boolean') throw bad('Hidden must be true or false.');
+  return value;
+}
+function setHidden(project, on) {
+  if (on) project.hidden = true;
+  else delete project.hidden;
+}
+
 function setPlanning(project, on) {
   if (on) project.planning = true;
   else delete project.planning;
@@ -944,6 +956,8 @@ function parseImport(payload) {
       calendar: cleanCalendar(raw.calendar),
       defaultDayUnit: cleanDayUnit(raw.defaultDayUnit ?? 'working'),
       ...(raw.planning === true ? { planning: true } : {}),
+      // Older files have no flag, so their projects show on All projects.
+      ...(raw.hidden === true ? { hidden: true } : {}),
       baseline: parseBaseline(raw.baseline, own),
       createdAt: isoTimestamp(raw.createdAt),
       updatedAt: isoTimestamp(raw.updatedAt),

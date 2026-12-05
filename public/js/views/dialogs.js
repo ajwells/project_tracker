@@ -18,6 +18,7 @@ export function openProjectDialog(project = null) {
   const skipHolidays = h('input', { type: 'checkbox', name: 'calendarDaysSkipHolidays', checked: !!project?.calendar?.calendarDaysSkipHolidays });
   // New projects start out being planned.
   const planning = h('input', { type: 'checkbox', name: 'planning', checked: project ? !!project.planning : true });
+  const hidden = h('input', { type: 'checkbox', name: 'hidden', checked: !!project?.hidden });
   const dayUnit = h('select', { name: 'defaultDayUnit' },
     h('option', { value: 'working', selected: project?.defaultDayUnit !== 'calendar' }, 'Working days'),
     h('option', { value: 'calendar', selected: project?.defaultDayUnit === 'calendar' }, 'Calendar days'));
@@ -49,6 +50,7 @@ export function openProjectDialog(project = null) {
       calendar: { workWeekends: weekends.checked, holidays: dates, calendarDaysSkipHolidays: skipHolidays.checked },
       defaultDayUnit: dayUnit.value,
       planning: planning.checked,
+      ...(project ? { hidden: hidden.checked } : {}),
       ...(color ? { color } : {}),
     };
     if (project) {
@@ -92,6 +94,8 @@ export function openProjectDialog(project = null) {
         h('small', {}, 'Calendar-day durations and lags count every day except these holidays. Weekends still count. Tasks counting calendar days move when you change this.'))),
       field('New tasks and links count', dayUnit),
       h('p', { class: 'small muted' }, 'Existing tasks and links keep what they count. You can still change any task or link on its own.'),
+      project ? h('label', { class: 'check' }, hidden, h('span', {}, 'Hide from All projects',
+        h('small', {}, 'Leaves it out of All projects\' cards, counts and charts. It stays in the sidebar under Hidden, and its links still move other projects\' dates.'))) : null,
       h('h3', {}, 'History'),
       h('label', { class: 'check' }, planning, h('span', {}, 'Still planning',
         h('small', {}, 'While the plan is being entered, changes to each task are kept in its "created" entry instead of being listed one by one. Setting a baseline turns this off.'))),

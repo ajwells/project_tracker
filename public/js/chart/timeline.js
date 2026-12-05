@@ -323,8 +323,9 @@ export function projectGroups(project, scope, colorFn, state, hidden = new Set()
 // Which phase an item sits under, and whether it's that phase's own bar.
 const phaseFields = (task, phaseOf) => ({ phase: phaseOf(task), lead: !task.parentId && task.computed.isSummary });
 
-export function portfolioGroups(state, scope, colorFn) {
-  return state.projects
+// `projects` is the ones on show; `state` stays whole, for looking up any task.
+export function portfolioGroups(state, scope, colorFn, projects = state.projects) {
+  return projects
     .filter((p) => p.tasks.length)
     .map((project) => {
       const color = colorFn(project.color);

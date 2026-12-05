@@ -731,12 +731,13 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
 }
 
 // One group per project: the rollup bar, then anything worth seeing at this level.
-export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set() } = {}) {
+// `projects` is the ones on show; `state` stays whole, for looking up any task.
+export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set(), projects = state.projects } = {}) {
   const rows = [];
   const links = [];
   const crossIds = new Set(state.crossLinks.flatMap((l) => [l.fromTaskId, l.toTaskId]));
   const shown = new Set();
-  for (const project of state.projects) {
+  for (const project of projects) {
     const s = project.summary;
     const isCollapsed = collapsed.has(project.id);
     rows.push({
@@ -764,7 +765,7 @@ export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new 
       rows.push(taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name) }));
     }
   }
-  for (const project of state.projects) {
+  for (const project of projects) {
     for (const task of project.tasks) {
       if (!shown.has(task.id)) continue;
       for (const dep of task.deps) {

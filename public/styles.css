@@ -145,6 +145,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
 .brand img { width: 24px; height: 24px; }
 .nav-label { display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 4px; font-size: 11.5px; font-weight: 650; color: var(--ink-3); letter-spacing: .03em; text-transform: uppercase; }
+.nav-hidden > summary { display: list-item; cursor: pointer; }
 .nav-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 5px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); text-decoration: none; text-align: left; font-weight: 500; cursor: pointer; }
 .nav-item:hover { background: var(--surface-2); color: var(--ink); }
 .nav-item[aria-current=page] { background: var(--surface-3); color: var(--ink); font-weight: 600; }
