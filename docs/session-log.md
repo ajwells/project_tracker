@@ -69,7 +69,7 @@ Older open items (security, `PORT` checks, mixed day units in summaries and prog
 | `DATA_FILE` | `data/store.json` | Server data file |
 | `SAVE_DATA` | false | false: each browser stores its own data. true: the server saves and data is shared |
 | `FIRM_LEADS` | true | Negative SS and SF links are firm |
-| `BROWSER_TEST_CONCURRENCY` | min(16, cores/2) | Parallel browser tests |
+| `BROWSER_TEST_CONCURRENCY` | cores/4, between 2 and 4 | Parallel browser tests in one file. `npm run test:browser` also runs 4 files at a time, set by `--test-concurrency=4` in `package.json` (options added after `--` land after the file list, where Node ignores them) (BUG-013) |
 | `CHROME_PATH` | autodetected | Chrome used by browser tests |
 
 `SAVE_DATA` and `FIRM_LEADS` stop the server at startup on a typo. `PORT` has no such check (see open items).
