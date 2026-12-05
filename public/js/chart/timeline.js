@@ -11,7 +11,8 @@ const LANE_GAP = 6;
 const STEM_LEVEL = 40;
 
 /**
- * groups: [{ label, color, items: [{ key, task, label, start, end, milestone, color, tip }] }]
+ * groups: [{ label, color, phases: [{ id, label }], items: [{ key, task, label, start, end, milestone, color, tip, phase, lead }] }]
+ * Below the band each group's bars go by phase (see phaseSections).
  */
 export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null, window: picked = null }) {
   const margin = 20;
@@ -111,77 +112,98 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     if (showConflicts && p.m.conflict) prims.band.push(...conflictBadge(p.cx - 7, bandY - 7, pal, { tip: p.m.tip, task: p.m.task }, 6));
   }
 
-  // ---- bars below the band, packed into lanes ----
+  // ---- bars below the band: a section per phase, each packed into its own lanes ----
   let y = bandY + BAND_H + 14;
   const badges = []; // over the bars and their labels
   const barsTop = y;
+  // Draws a bar in the first of `lanes` (row ends, from `top` down) with room for it.
+  const drawBar = (bar, lanes, top) => {
+    // A bar reaching past the band's ends is cut there; its label keeps the real dates.
+    const cutLeft = toN(bar.start) < startN;
+    const cutRight = toN(bar.end) > endN;
+    const x = X(Math.max(toN(bar.start), startN));
+    const w = Math.max(6, X(Math.min(toN(bar.end), endN) + 1) - x);
+    const dates = bar.start === bar.end ? fmtDate(bar.start) : `${fmtDate(bar.start)} – ${fmtDate(bar.end)}`;
+    const full = `${cutLeft ? '‹ ' : ''}${bar.label} · ${dates}${cutRight ? ' ›' : ''}`;
+    // A conflict mark sits inside the bar's left end, or just left of a bar too short for it.
+    const mark = showConflicts && bar.conflict;
+    const markInside = mark && w >= 24;
+    const pad = markInside ? 16 : 0;
+    const markOutside = mark && !markInside ? 18 : 0;
+    const inside = text.width(full, 12, 500) + 16 + pad <= w ? full : text.width(bar.label, 12, 500) + 16 + pad <= w ? bar.label : null;
+    let outside = null;
+    let reach = x + w;
+    if (!inside) {
+      const room = width - margin - (x + w) - 6;
+      const wanted = text.truncate(full, Math.max(0, Math.min(room, 300)), 12);
+      if (wanted && wanted !== '…') {
+        outside = wanted;
+        reach = x + w + 6 + text.width(outside, 12);
+      } else {
+        // No room on the right; put the label on the left of the bar.
+        const roomLeft = x - margin - 6 - markOutside;
+        const left = text.truncate(full, Math.max(0, Math.min(roomLeft, 300)), 12);
+        if (left && left !== '…') bar.leftLabel = left;
+      }
+    }
+    const leftEdge = (bar.leftLabel ? x - 6 - text.width(bar.leftLabel, 12) : x) - markOutside;
+    let lane = lanes.findIndex((end) => leftEdge >= end + 8);
+    if (lane === -1) {
+      lane = lanes.length;
+      lanes.push(0);
+    }
+    lanes[lane] = reach;
+    const barY = top + lane * (BAR_H + LANE_GAP);
+    prims.below.push({ t: 'rect', x, y: barY, w, h: BAR_H, r: 5, fill: bar.color, tip: bar.tip, task: bar.task, name: bar.label });
+    if (selectedTask && bar.task === selectedTask) prims.below.push({ t: 'rect', x: x - 3, y: barY - 3, w: w + 6, h: BAR_H + 6, r: 7, stroke: pal.selected, strokeWidth: 2, tip: bar.tip, task: bar.task, selected: 'ring' });
+    if (mark) badges.push(...conflictBadge(markInside ? x + 12 : x - 10, barY + BAR_H / 2, pal, { tip: bar.tip, task: bar.task }, 7));
+    if (bar.progress > 0 && bar.progress < 100) {
+      prims.below.push({ t: 'rect', x: x + 4, y: barY + BAR_H - 6, w: Math.max(2, (w - 8) * bar.progress / 100), h: 3, r: 1.5, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, name: `Progress: ${bar.label}` });
+    }
+    if (inside) {
+      prims.below.push({ t: 'text', x: x + 8 + pad, y: barY + BAR_H / 2 - 2, s: inside, size: 12, weight: 500, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, w: w - 10 - pad });
+    } else if (outside) {
+      prims.below.push({ t: 'text', x: x + w + 6, y: barY + BAR_H / 2, s: outside, size: 12, fill: pal.ink, tip: bar.tip, task: bar.task });
+    } else if (bar.leftLabel) {
+      prims.below.push({ t: 'text', x: x - 6 - markOutside, y: barY + BAR_H / 2, s: bar.leftLabel, size: 12, fill: pal.ink, anchor: 'end', tip: bar.tip, task: bar.task });
+    }
+  };
   groups.forEach((group) => {
-    const bars = group.items
-      .filter((i) => !i.milestone)
-      .sort((a, b) => toN(a.start) - toN(b.start) || toN(a.end) - toN(b.end));
+    // A section with nothing in view, every task hidden or outside the From / To window,
+    // is left out together with its line. A phase bar outside the window leaves its name.
+    const sections = phaseSections(group)
+      .map((section) => ({ ...section, lead: section.lead && inView(section.lead) ? section.lead : null, bars: section.bars.filter(inView) }))
+      .filter((section) => section.lead || section.bars.length);
     if (multi) {
       prims.below.push({ t: 'rect', x: margin, y: y + 3, w: 10, h: 10, r: 3, fill: group.color });
       prims.below.push({ t: 'text', x: margin + 15, y: y + 8, s: group.label, size: 12.5, weight: 600, fill: pal.ink, name: group.label });
       y += 20;
     }
-    if (!bars.length && multi) {
-      prims.below.push({ t: 'text', x: margin + 15, y: y + 6, s: group.items.length ? 'Milestones shown above' : 'Nothing to show', size: 11.5, fill: pal.ink3 });
+    if (!sections.length && multi) {
+      prims.below.push({ t: 'text', x: margin + 15, y: y + 6, s: group.items.some((i) => i.milestone && inView(i)) ? 'Milestones shown above' : 'Nothing to show', size: 11.5, fill: pal.ink3 });
       y += 18;
     }
-    const lanes = [];
-    for (const bar of bars) {
-      if (toN(bar.end) < startN || toN(bar.start) > endN) continue;
-      // A bar reaching past the band's ends is cut there; its label keeps the real dates.
-      const cutLeft = toN(bar.start) < startN;
-      const cutRight = toN(bar.end) > endN;
-      const x = X(Math.max(toN(bar.start), startN));
-      const w = Math.max(6, X(Math.min(toN(bar.end), endN) + 1) - x);
-      const dates = bar.start === bar.end ? fmtDate(bar.start) : `${fmtDate(bar.start)} – ${fmtDate(bar.end)}`;
-      const full = `${cutLeft ? '‹ ' : ''}${bar.label} · ${dates}${cutRight ? ' ›' : ''}`;
-      // A conflict mark sits inside the bar's left end, or just left of a bar too short for it.
-      const mark = showConflicts && bar.conflict;
-      const markInside = mark && w >= 24;
-      const pad = markInside ? 16 : 0;
-      const markOutside = mark && !markInside ? 18 : 0;
-      const inside = text.width(full, 12, 500) + 16 + pad <= w ? full : text.width(bar.label, 12, 500) + 16 + pad <= w ? bar.label : null;
-      let outside = null;
-      let reach = x + w;
-      if (!inside) {
-        const room = width - margin - (x + w) - 6;
-        const wanted = text.truncate(full, Math.max(0, Math.min(room, 300)), 12);
-        if (wanted && wanted !== '…') {
-          outside = wanted;
-          reach = x + w + 6 + text.width(outside, 12);
-        } else {
-          // No room on the right; put the label on the left of the bar.
-          const roomLeft = x - margin - 6 - markOutside;
-          const left = text.truncate(full, Math.max(0, Math.min(roomLeft, 300)), 12);
-          if (left && left !== '…') bar.leftLabel = left;
-        }
+    sections.forEach((section, index) => {
+      // A faint line between phases, so a task can't be read as part of the phase above it.
+      if (index) {
+        prims.below.push({ t: 'line', x1: margin, y1: y + 2, x2: width - margin, y2: y + 2, stroke: pal.gridStrong, width: 1, name: 'Phase divider' });
+        y += 10;
       }
-      const leftEdge = (bar.leftLabel ? x - 6 - text.width(bar.leftLabel, 12) : x) - markOutside;
-      let lane = lanes.findIndex((end) => leftEdge >= end + 8);
-      if (lane === -1) {
-        lane = lanes.length;
-        lanes.push(0);
+      // All tasks has no phase bars, so a small name starts the section instead. Tasks under no
+      // phase are only called "Other" when there are phases to tell them from.
+      if (!section.lead && !(section.other && sections.length === 1)) {
+        prims.below.push({ t: 'text', x: margin, y: y + 6, s: text.truncate(section.label, usable, 11, 600), size: 11, weight: 600, fill: pal.ink3, name: `Phase: ${section.label}` });
+        y += 18;
       }
-      lanes[lane] = reach;
-      const barY = y + lane * (BAR_H + LANE_GAP);
-      prims.below.push({ t: 'rect', x, y: barY, w, h: BAR_H, r: 5, fill: bar.color, tip: bar.tip, task: bar.task, name: bar.label });
-      if (selectedTask && bar.task === selectedTask) prims.below.push({ t: 'rect', x: x - 3, y: barY - 3, w: w + 6, h: BAR_H + 6, r: 7, stroke: pal.selected, strokeWidth: 2, tip: bar.tip, task: bar.task, selected: 'ring' });
-      if (mark) badges.push(...conflictBadge(markInside ? x + 12 : x - 10, barY + BAR_H / 2, pal, { tip: bar.tip, task: bar.task }, 7));
-      if (bar.progress > 0 && bar.progress < 100) {
-        prims.below.push({ t: 'rect', x: x + 4, y: barY + BAR_H - 6, w: Math.max(2, (w - 8) * bar.progress / 100), h: 3, r: 1.5, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, name: `Progress: ${bar.label}` });
+      // The phase's own bar has a row to itself, with its tasks packed by date below it.
+      if (section.lead) {
+        drawBar(section.lead, [], y);
+        y += BAR_H + LANE_GAP;
       }
-      if (inside) {
-        prims.below.push({ t: 'text', x: x + 8 + pad, y: barY + BAR_H / 2 - 2, s: inside, size: 12, weight: 500, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, w: w - 10 - pad });
-      } else if (outside) {
-        prims.below.push({ t: 'text', x: x + w + 6, y: barY + BAR_H / 2, s: outside, size: 12, fill: pal.ink, tip: bar.tip, task: bar.task });
-      } else if (bar.leftLabel) {
-        prims.below.push({ t: 'text', x: x - 6 - markOutside, y: barY + BAR_H / 2, s: bar.leftLabel, size: 12, fill: pal.ink, anchor: 'end', tip: bar.tip, task: bar.task });
-      }
-    }
-    y += lanes.length * (BAR_H + LANE_GAP);
+      const lanes = [];
+      for (const bar of section.bars) drawBar(bar, lanes, y);
+      y += lanes.length * (BAR_H + LANE_GAP);
+    });
     if (multi) y += 8;
   });
   prims.below.push(...badges);
@@ -222,6 +244,40 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
   };
 }
 
+// ---- phases -----------------------------------------------------------------
+
+const byDate = (a, b) => toN(a.start) - toN(b.start) || toN(a.end) - toN(b.end);
+
+// A group's bars split by phase: each phase in task-list order, led by its own bar when
+// it's shown, then the tasks under no phase together as "Other", each packed by date.
+export function phaseSections(group) {
+  const bars = group.items.filter((i) => !i.milestone);
+  const phases = group.phases ?? [];
+  const known = new Set(phases.map((p) => p.id));
+  return [
+    ...phases.map((p) => ({
+      label: p.label,
+      lead: bars.find((b) => b.lead && b.phase === p.id) ?? null,
+      bars: bars.filter((b) => !b.lead && b.phase === p.id).sort(byDate),
+    })),
+    { label: 'Other', other: true, lead: null, bars: bars.filter((b) => !known.has(b.phase)).sort(byDate) },
+  ];
+}
+
+// The top-level summaries (phases) in task-list order, and the phase each task sits under:
+// a task's top-level ancestor if that's a summary, else null.
+function phasesOf(project) {
+  const byId = new Map(project.tasks.map((t) => [t.id, t]));
+  const phases = project.tasks.filter((t) => !t.parentId && t.computed.isSummary);
+  const ids = new Set(phases.map((t) => t.id));
+  const phaseOf = (task) => {
+    let top = task;
+    while (top.parentId && byId.has(top.parentId)) top = byId.get(top.parentId);
+    return ids.has(top.id) ? top.id : null;
+  };
+  return { phases: phases.map((t) => ({ id: t.id, label: t.name })), phaseOf };
+}
+
 // ---- item selection ---------------------------------------------------------
 
 function itemFrom(task, color, state, projectName) {
@@ -255,19 +311,25 @@ export function projectGroups(project, scope, colorFn, state, hidden = new Set()
   const color = colorFn(project.color);
   const hiddenAll = hiddenIn(project, hidden);
   const visible = { ...project, tasks: project.tasks.filter((t) => !hiddenAll.has(t.id)) };
+  const { phases, phaseOf } = phasesOf(visible);
   const items = selectTasks(visible, scope).map((t) => {
-    const item = itemFrom(t, color, state);
+    const item = { ...itemFrom(t, color, state), ...phaseFields(t, phaseOf) };
     const fit = visibleSpan(t, project, hiddenAll);
     return fit === undefined ? item : { ...item, fit };
   });
-  return [{ label: project.name, color, items }];
+  return [{ label: project.name, color, items, phases }];
 }
+
+// Which phase an item sits under, and whether it's that phase's own bar.
+const phaseFields = (task, phaseOf) => ({ phase: phaseOf(task), lead: !task.parentId && task.computed.isSummary });
 
 export function portfolioGroups(state, scope, colorFn) {
   return state.projects
     .filter((p) => p.tasks.length)
     .map((project) => {
       const color = colorFn(project.color);
-      return { label: project.name, color, items: selectTasks(project, scope).map((t) => itemFrom(t, color, state, project.name)) };
+      const { phases, phaseOf } = phasesOf(project);
+      const items = selectTasks(project, scope).map((t) => ({ ...itemFrom(t, color, state, project.name), ...phaseFields(t, phaseOf) }));
+      return { label: project.name, color, items, phases };
     });
 }
