@@ -82,6 +82,12 @@ function cleanTrackBy(value) {
 
 const MILESTONE_DATES = "A milestone has one date, so it can't be tracked by dates.";
 
+// A finish that keeps the task's length from `start`, counted on its own clock.
+function finishKeepingLength(task, start, cal) {
+  const clock = durationClock(task, cal);
+  return toIso(clock.add(clock.next(toDayNumber(start)), Math.max(1, task.duration) - 1));
+}
+
 function trackByDates(task, start, finish, cal) {
   if (finish < start) throw bad('Finish cannot be before the start.');
   task.trackBy = 'dates';
@@ -300,8 +306,7 @@ export class StoreCore {
       if (input.trackBy !== undefined && cleanTrackBy(input.trackBy) === 'dates') {
         if (task.milestone) throw bad(MILESTONE_DATES);
         const cal = makeCalendar(project.calendar);
-        const clock = durationClock(task, cal);
-        const end = input.end === undefined ? toIso(clock.add(clock.next(toDayNumber(task.start)), Math.max(1, task.duration) - 1)) : cleanDate(input.end, 'Finish');
+        const end = input.end === undefined ? finishKeepingLength(task, task.start, cal) : cleanDate(input.end, 'Finish');
         trackByDates(task, task.start, end, cal);
       }
       assertDepsExist(draft, task);
@@ -342,7 +347,12 @@ export class StoreCore {
       if (patch.startSet === false) task.startSet = false;
       if (wantsDates && !willBeMilestone) {
         const start = patch.start ?? (task.trackBy === 'dates' ? task.start : here.start);
-        const finish = patch.end === undefined ? task.finish ?? here.end : cleanDate(patch.end, 'Finish');
+        const kept = task.finish ?? here.end;
+        // A start moved past the finish takes the finish along, keeping the task's length,
+        // as dragging its bar does (BUG-010). A finish sent with it still has the last word.
+        const finish = patch.end !== undefined ? cleanDate(patch.end, 'Finish')
+          : start > kept ? finishKeepingLength(task, start, cal)
+          : kept;
         trackByDates(task, start, finish, cal);
       } else if (task.trackBy === 'dates') {
         // Leaving dates: the current span is already the duration, and dates fill in again.

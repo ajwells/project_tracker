@@ -370,7 +370,7 @@ test('changes that do not make sense for a task tracked by dates are refused', (
   const b = store.createTask(projectId, { name: 'B', trackBy: 'dates', start: '2026-03-02', end: '2026-03-06' });
   refused(() => store.updateTask(b, { duration: 3 }), /tracked by dates/);
   refused(() => store.updateTask(b, { end: '2026-03-01' }), /before the start/);
-  refused(() => store.updateTask(b, { start: '2026-03-07' }), /before the start/);
+  // A start past the finish no longer fails: it takes the finish along (BUG-010, tested below).
   refused(() => store.updateTask(b, { trackBy: 'someday' }), /duration or by dates/);
   assert.deepEqual([find(b).start, find(b).finish, find(b).duration], ['2026-03-02', '2026-03-06', 5]);
   refused(() => store.createTask(projectId, { name: 'C', trackBy: 'dates', start: '2026-03-02', end: '2026-03-01' }), /before the start/);
@@ -481,4 +481,46 @@ test('a typed lag is read as a whole number, or refused', () => {
   }
   // What the browser gives for text like "0-2": an empty value, flagged as bad.
   assert.equal(parseLag('', true), null);
+});
+
+// BUG-010: a start moved past a dated task's finish used to be refused.
+test('a start moved past the finish takes the finish along, keeping the length', () => {
+  const { store, projectId, find } = setup();
+  const b = store.createTask(projectId, { name: 'B', trackBy: 'dates', start: '2026-03-02', end: '2026-03-04' }); // Mon to Wed, 3 days
+  store.updateTask(b, { start: '2026-03-12' }); // Thursday, after the finish
+  assert.deepEqual([find(b).start, find(b).finish, find(b).duration], ['2026-03-12', '2026-03-16', 3], 'Thu, Fri, Mon');
+  assert.equal(find(b).computed.end, '2026-03-16');
+});
+
+test('in calendar days, the finish moves by calendar days', () => {
+  const { store, projectId, find } = setup();
+  const b = store.createTask(projectId, { name: 'B', trackBy: 'dates', durationUnit: 'calendar', start: '2026-03-02', end: '2026-03-04' });
+  store.updateTask(b, { start: '2026-03-06' }); // Friday
+  assert.deepEqual([find(b).finish, find(b).duration], ['2026-03-08', 3], 'Fri, Sat, Sun');
+});
+
+test('a start moved but still before the finish keeps the finish, as before', () => {
+  const { store, projectId, find } = setup();
+  const b = store.createTask(projectId, { name: 'B', trackBy: 'dates', start: '2026-03-02', end: '2026-03-06' });
+  store.updateTask(b, { start: '2026-03-04' });
+  assert.deepEqual([find(b).finish, find(b).duration], ['2026-03-06', 3]);
+  store.updateTask(b, { start: '2026-03-06' }); // the same day as the finish
+  assert.deepEqual([find(b).finish, find(b).duration], ['2026-03-06', 1]);
+});
+
+test('a finish sent with the start still wins, and one before the start is still refused', () => {
+  const { store, projectId, find } = setup();
+  const b = store.createTask(projectId, { name: 'B', trackBy: 'dates', start: '2026-03-02', end: '2026-03-04' });
+  store.updateTask(b, { start: '2026-03-12', end: '2026-03-20' });
+  assert.deepEqual([find(b).start, find(b).finish], ['2026-03-12', '2026-03-20']);
+  refused(() => store.updateTask(b, { start: '2026-03-25', end: '2026-03-23' }), /Finish cannot be before the start/);
+  assert.deepEqual([find(b).start, find(b).finish], ['2026-03-12', '2026-03-20'], 'nothing changed');
+});
+
+test('a task tracked by duration still moves its finish as it always has', () => {
+  const { store, projectId, find } = setup();
+  const b = store.createTask(projectId, { name: 'B', start: '2026-03-02', duration: 3 });
+  store.updateTask(b, { start: '2026-03-12' });
+  assert.equal(find(b).trackBy ?? 'duration', 'duration');
+  assert.equal(find(b).computed.end, '2026-03-16');
 });
