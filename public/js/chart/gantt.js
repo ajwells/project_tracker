@@ -18,7 +18,7 @@ const INDENT = 14;
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
   showCritical = true, showPhases = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
-  holidays = [], showLags = true, note = null, window: picked = null,
+  holidays = [], showLags = true, note = null, window: picked = null, showWhere = false,
 }) {
   // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
   // task can shrink the chart; its own bar is then cut at the edge.
@@ -258,6 +258,13 @@ export function layoutGantt({
       // Where its date ends, so a lead or lag label beside it can start after it.
       if (label) geo.clearRight = cx + 19 + text.width(label, 11);
       if (label) regions.body.push({ t: 'text', x: cx + 19, y: cy, s: label, size: 11, fill: pal.ink2 });
+      // On All projects, whose milestone it is, beside its date in the project's color (FEAT-009).
+      const whereX = cx + 19 + (label ? text.width(label, 11) + 8 : 0);
+      const where = showWhere && row.where ? text.truncate(row.where, totalW - whereX, 10.5) : '';
+      if (where) {
+        regions.body.push({ t: 'text', x: whereX, y: cy, s: where, size: 10.5, fill: row.color, name: `Where: ${row.where}` });
+        geo.clearRight = whereX + text.width(where, 10.5);
+      }
       return;
     }
     geometry.set(row.key, { left: x, right: x + w, cy: barY + barH / 2 });
@@ -732,6 +739,15 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
 
 // One group per project: the rollup bar, then anything worth seeing at this level.
 // `projects` is the ones on show; `state` stays whole, for looking up any task.
+// "CSP V3 · Phase 1": a milestone's project and the top-level task (phase) above it, if any,
+// so two projects' milestones with the same name can be told apart on All projects (FEAT-009).
+export function whereIn(project, task) {
+  const byId = new Map(project.tasks.map((t) => [t.id, t]));
+  let top = task;
+  while (top.parentId && byId.has(top.parentId)) top = byId.get(top.parentId);
+  return top !== task && top.computed.isSummary ? `${project.name} · ${top.name}` : project.name;
+}
+
 export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set(), projects = state.projects } = {}) {
   const rows = [];
   const links = [];
@@ -762,7 +778,8 @@ export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new 
         : !task.computed.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline);
       if (!keep) continue;
       shown.add(task.id);
-      rows.push(taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name) }));
+      const row = taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name) });
+      rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }
   }
   for (const project of projects) {

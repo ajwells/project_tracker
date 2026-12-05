@@ -34,6 +34,7 @@ function ganttLayout(spec, options, rows = spec.build(exportColor).rows, links =
     showConflicts: spec.showConflicts,
     holidays: spec.holidays,
     showLags: spec.showLags,
+    showWhere: spec.showWhere,
     today: spec.today,
     title: options.title ? spec.title : null,
     subtitle: options.title ? spec.subtitle : null,
@@ -64,6 +65,7 @@ function buildImage(spec, options) {
     subtitle: options.title ? spec.subtitle : null,
     legend: options.legend,
     showConflicts: spec.showConflicts,
+    showWhere: spec.showWhere,
     note: spec.note,
     window: spec.window,
   });
@@ -114,7 +116,7 @@ async function buildPptx(spec, options) {
       place(allPrimitives(layout), layout.width, layout.height, slide, top);
     });
   } else {
-    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts, note: spec.note, window: spec.window });
+    const layout = layoutTimeline({ groups: spec.build(exportColor), pal, text, width: EXPORT_WIDTH, today: spec.today, legend: options.legend, showConflicts: spec.showConflicts, showWhere: spec.showWhere, note: spec.note, window: spec.window });
     const slide = pptx.addSlide();
     const top = addHeading(slide, 1, 1);
     place(layout.primitives, layout.width, layout.height, slide, top);

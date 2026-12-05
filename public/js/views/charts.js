@@ -164,6 +164,7 @@ export function renderGanttView(view, project) {
   const projectHolidays = project?.calendar?.holidays ?? [];
   const holidays = options.holidays ? projectHolidays : [];
   const showLags = options.lags;
+  const showWhere = !project && ctx.projectLabels;
 
   // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
@@ -194,6 +195,7 @@ export function renderGanttView(view, project) {
       options.conflicts = v;
       ctx.render();
     }),
+    projectLabelsBox(project),
     checkbox('Lead/lag', options.lags, (v) => {
       options.lags = v;
       ctx.render();
@@ -234,6 +236,7 @@ export function renderGanttView(view, project) {
         showConflicts,
         holidays,
         showLags,
+        showWhere,
         multi: !project,
         note: exportNote(project),
         window: windowOf(project),
@@ -266,6 +269,7 @@ export function renderGanttView(view, project) {
     showConflicts,
     holidays,
     showLags,
+    showWhere,
     today: ctx.data.today,
     selectedTask: ctx.taskId, // on screen only: exports draw their own charts
     range: heldRange(held),
@@ -554,6 +558,13 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
   });
 }
 
+// "Project labels": a milestone's project and phase on All projects (FEAT-009, D-050). One
+// setting for the Timeline and the Gantt, on by default, until the page reloads.
+const projectLabelsBox = (project) => (project ? null : checkbox('Project labels', ctx.projectLabels, (v) => {
+  ctx.projectLabels = v;
+  ctx.render();
+}));
+
 // ---- Timeline ---------------------------------------------------------------
 
 export function renderTimelineView(view, project) {
@@ -565,6 +576,7 @@ export function renderTimelineView(view, project) {
   const groups = build(colorFn);
   const hasItems = groups.some((g) => g.items.length);
   const showConflicts = ctx.timelineConflicts;
+  const showWhere = !project && ctx.projectLabels;
   const anyConflict = showConflicts && groups.some((g) => g.items.some((i) => i.conflict));
 
   const toolbar = h('div', { class: 'toolbar', style: { marginBottom: '10px' } },
@@ -576,6 +588,7 @@ export function renderTimelineView(view, project) {
       ctx.timelineConflicts = v;
       ctx.render();
     }),
+    projectLabelsBox(project),
     windowFields(project),
     hiddenControl(project),
     h('span', { class: 'small muted', style: { flexBasis: ctx.isMobile() ? '100%' : 'auto' } }, 'Key items are milestones, top-level phases and tasks marked "Show on timeline".'),
@@ -591,6 +604,7 @@ export function renderTimelineView(view, project) {
         today: ctx.data.today,
         multi: !project,
         showConflicts,
+        showWhere,
         note: exportNote(project),
         window: windowOf(project),
         build,
@@ -607,7 +621,7 @@ export function renderTimelineView(view, project) {
   const width = Math.max(card.clientWidth - 10, 760);
   const layout = layoutTimeline({
     groups, pal, text: makeText(SCREEN_FONT), width, today: ctx.data.today, legend: !project, selectedTask: ctx.taskId, showConflicts,
-    window: windowOf(project),
+    window: windowOf(project), showWhere,
   });
   const svg = renderSvg(layout.primitives, { width: layout.width, height: layout.height, background: pal.surface, label: 'Timeline' });
   svg.style.maxWidth = 'none';
