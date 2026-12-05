@@ -183,6 +183,21 @@ describe('hiding projects from All projects', { concurrency: CONCURRENCY }, () =
     }, { saving });
   }
 
+  // BUG-011: with no Hidden group to show, the sidebar printed "null" in its place.
+  const strayText = (page) => page.$eval('.sidebar', (side) => [...side.childNodes]
+    .filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).map((n) => n.textContent));
+  scenario('with no hidden project the sidebar has no Hidden group and no stray text', '#/p/hush/tasks', async (page) => {
+    await page.waitForSelector('.nav-hidden');
+    assert.deepEqual(await strayText(page), []);
+    // Unhide the only hidden project: the group goes, and nothing is left in its place.
+    await openSettings(page);
+    await page.click('dialog [name=hidden]');
+    await saveSettings(page);
+    await soon(async () => assert.equal(await page.$('.nav-hidden'), null));
+    assert.deepEqual(await strayText(page), []);
+    assert.doesNotMatch(await page.$eval('.sidebar', (el) => el.textContent), /null/);
+  });
+
   test('with nothing hidden there is no Show hidden box and no Hidden group', async () => {
     const app = await openApp(browser, { projects: projects().slice(0, 2), hash: '#/' });
     try {

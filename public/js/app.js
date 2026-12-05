@@ -99,7 +99,8 @@ function renderSidebar(route) {
     h('div', { class: 'nav-label' }, 'Projects',
       h('button', { class: 'btn ghost icon', style: { minHeight: '26px', minWidth: '26px', padding: '2px' }, 'aria-label': 'New project', title: 'New project', onclick: () => openProjectDialog() }, icon('plus'))),
     ...projects.filter((p) => !p.hidden).map(navItem),
-    hiddenGroup,
+    // replaceChildren, unlike h(), would print a null as the text "null" (BUG-011).
+    ...(hiddenGroup ? [hiddenGroup] : []),
     h('div', { class: 'side-foot' },
       h('button', { class: 'nav-item', onclick: openImportDialog }, icon('upload'), 'Import projects'),
       h('a', { class: 'nav-item', href: '/api/export', download: true, onclick: exportFromBrowser }, icon('download'), 'Export all projects'),
