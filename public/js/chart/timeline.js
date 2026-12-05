@@ -3,7 +3,7 @@
 
 import { firstOfMonthN, fmtDate, monthName, toN, ymd } from '../util.js';
 import { conflictBadge, inkOn } from './core.js';
-import { conflictLines, hiddenIn, inConflict, visibleSpan } from './gantt.js';
+import { conflictLines, hiddenIn, inConflict, visibleSpan, whereIn } from './gantt.js';
 
 const BAND_H = 30;
 const BAR_H = 26;
@@ -11,10 +11,12 @@ const LANE_GAP = 6;
 const STEM_LEVEL = 40;
 
 /**
- * groups: [{ label, color, phases: [{ id, label }], items: [{ key, task, label, start, end, milestone, color, tip, phase, lead }] }]
- * Below the band each group's bars go by phase (see phaseSections).
+ * groups: [{ label, color, phases: [{ id, label }], items: [{ key, task, label, start, end, milestone, color, tip, phase, lead, where }] }]
+ * Below the band each group's bars go by phase (see phaseSections). With `showWhere`, a
+ * milestone that has a `where` (its project and phase, on All projects) says so on a small
+ * line in its color between its name and date (FEAT-009).
  */
-export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null, window: picked = null }) {
+export function layoutTimeline({ groups, pal, text, width, today, title, subtitle, legend, selectedTask = null, showConflicts = true, note = null, window: picked = null, showWhere = false }) {
   const margin = 20;
   const items = groups.flatMap((g) => g.items);
   const todayN = toN(today);
@@ -53,11 +55,15 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
     .filter((i) => i.milestone && inView(i))
     .sort((a, b) => toN(a.end) - toN(b.end));
   const levels = [];
+  // The extra line makes every label taller, so the levels stand further apart.
+  const whereH = showWhere && milestones.some((m) => m.where) ? 16 : 0;
+  const step = STEM_LEVEL + whereH;
   const placed = milestones.map((m) => {
     const cx = X(toN(m.end) + 0.5);
     const dateLabel = fmtDate(m.end);
     const name = text.truncate(m.label, 170, 12.5, 600);
-    const w = Math.max(text.width(name, 12.5, 600), text.width(dateLabel, 11)) + 10;
+    const where = whereH && m.where ? text.truncate(m.where, 200, 10.5) : '';
+    const w = Math.max(text.width(name, 12.5, 600), text.width(dateLabel, 11), where ? text.width(where, 10.5) : 0) + 10;
     let left = cx - w / 2;
     left = Math.max(margin, Math.min(left, width - margin - w));
     let level = levels.findIndex((end) => left >= end + 8);
@@ -66,18 +72,19 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
       levels.push(0);
     }
     levels[level] = left + w;
-    return { m, cx, name, dateLabel, left, w, level };
+    return { m, cx, name, where, dateLabel, left, w, level };
   });
-  const aboveH = placed.length ? 18 + levels.length * STEM_LEVEL : 8;
+  const aboveH = placed.length ? 18 + levels.length * step : 8;
   const bandY = titleH + aboveH;
   const bandCy = bandY + BAND_H / 2;
 
   for (const p of placed) {
-    const labelCy = bandY - 18 - p.level * STEM_LEVEL - 16;
+    const labelCy = bandY - 18 - p.level * step - 16 - whereH;
     const anchorX = Math.max(p.left + p.w / 2, Math.min(p.cx, p.left + p.w / 2));
-    prims.above.push({ t: 'line', x1: p.cx, y1: labelCy + 16, x2: p.cx, y2: bandY, stroke: pal.gridStrong, width: 1 });
+    prims.above.push({ t: 'line', x1: p.cx, y1: labelCy + 16 + whereH, x2: p.cx, y2: bandY, stroke: pal.gridStrong, width: 1 });
     prims.above.push({ t: 'text', x: anchorX, y: labelCy - 7, s: p.name, size: 12.5, weight: 600, fill: selectedTask && p.m.task === selectedTask ? pal.selected : pal.ink, anchor: 'middle', tip: p.m.tip, task: p.m.task, name: p.m.label });
-    prims.above.push({ t: 'text', x: anchorX, y: labelCy + 8, s: p.dateLabel, size: 11, fill: pal.ink2, anchor: 'middle', tip: p.m.tip, task: p.m.task });
+    if (p.where) prims.above.push({ t: 'text', x: anchorX, y: labelCy + 9, s: p.where, size: 10.5, fill: p.m.color, anchor: 'middle', tip: p.m.tip, task: p.m.task, name: `Where: ${p.m.where}` });
+    prims.above.push({ t: 'text', x: anchorX, y: labelCy + 8 + whereH, s: p.dateLabel, size: 11, fill: pal.ink2, anchor: 'middle', tip: p.m.tip, task: p.m.task });
   }
 
   // ---- the date band ----
@@ -330,7 +337,11 @@ export function portfolioGroups(state, scope, colorFn, projects = state.projects
     .map((project) => {
       const color = colorFn(project.color);
       const { phases, phaseOf } = phasesOf(project);
-      const items = selectTasks(project, scope).map((t) => ({ ...itemFrom(t, color, state, project.name), ...phaseFields(t, phaseOf) }));
+      const items = selectTasks(project, scope).map((t) => ({
+        ...itemFrom(t, color, state, project.name),
+        ...phaseFields(t, phaseOf),
+        ...(t.milestone ? { where: whereIn(project, t) } : {}),
+      }));
       return { label: project.name, color, items, phases };
     });
 }

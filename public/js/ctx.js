@@ -41,6 +41,7 @@ export const ctx = {
   gantt: { zoom: null, critical: true, phases: true, baseline: false, detail: 'key', conflicts: true, holidays: true, lags: true },
   timelineScope: 'key',
   timelineConflicts: true,
+  projectLabels: true, // project and phase on milestones, on All projects' Timeline and Gantt (FEAT-009), until reload
   composer: new Map(), // unsent update text, by task id
   historyDetail: false, // "Show every change" in the panel's history
   openSteps: new Set(), // merged history entries showing their steps, by entry id
