@@ -250,7 +250,9 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     };
   }
 
-  // Forward pass.
+  // Forward pass. `pin` ({ id, start }) puts one leaf at a given start, to see where the
+  // tasks after it would go if it slipped there (BUG-001); the schedule itself has none.
+  const forward = (pin = null) => {
   const dates = new Map();
   for (const id of order) {
     const { task, project } = byId.get(id);
@@ -271,13 +273,15 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     const deps = effectiveDeps.get(id);
     const followsLinks = !pinned && task.startSet === false && deps.length > 0;
     const shape = { milestone: isPointMilestone(task), span, clock };
-    let start = followsLinks ? -Infinity : requested;
+    const pinnedHere = pin?.id === id;
+    let start = pinnedHere ? pin.start : followsLinks ? -Infinity : requested;
     let driverId = null;
     let linkStart = null;
     const conflicts = [];
     for (const dep of deps) {
       const required = requiredStart(dep, dates.get(dep.taskId), shape, cal, isFirm(dep));
       if (linkStart === null || required > linkStart) linkStart = required;
+      if (pinnedHere) continue;
       if (pinned) {
         if (required > start && task.status !== 'complete') conflicts.push(dep.taskId);
       } else if (required > start) {
@@ -287,6 +291,66 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     }
     dates.set(id, { start, end: clock.add(start, span), requested, driverId, conflicts, pinned, followsLinks, linkStart, shape });
   }
+  return dates;
+  };
+  const dates = forward();
+
+  // Leaves each leaf pushes, through links (to a summary: to each of its subtasks).
+  const pushes = new Map();
+  for (const [leaf, deps] of effectiveDeps) {
+    for (const dep of deps) {
+      for (const from of leavesOf(dep.taskId)) {
+        if (!pushes.has(from)) pushes.set(from, new Set());
+        pushes.get(from).add(leaf);
+      }
+    }
+  }
+  const reachCache = new Map();
+  const reachableFrom = (leaf) => {
+    if (reachCache.has(leaf)) return reachCache.get(leaf);
+    const seen = new Set();
+    const stack = [...(pushes.get(leaf) ?? [])];
+    while (stack.length) {
+      const next = stack.pop();
+      if (seen.has(next)) continue;
+      seen.add(next);
+      stack.push(...(pushes.get(next) ?? []));
+    }
+    reachCache.set(leaf, seen);
+    return seen;
+  };
+  // A summary starts with its first subtask, so while another subtask starts by `bound`
+  // the summary's start is held there whatever `leaf` does. But a subtask that `leaf`
+  // pushes through links moves along when it slips, and stops holding once pushed past
+  // `bound` (BUG-001). Returns the latest start, up to `cap`, that `leaf` can slip to while
+  // one of `holders` still starts by `bound`; Infinity if one that it can't push does.
+  const heldUntil = (leaf, holders, bound, cap) => {
+    const reach = reachableFrom(leaf);
+    // One it can't push holds for good: by `bound`, or by its own start, as then it isn't
+    // the first subtask and never becomes it by slipping.
+    const settled = Math.max(bound, dates.get(leaf).start);
+    if (holders.some((h) => !reach.has(h) && dates.get(h).start <= settled)) return Infinity;
+    const pushed = holders.filter((h) => reach.has(h) && dates.get(h).start <= bound);
+    if (!pushed.length) return -Infinity;
+    const { clock } = dates.get(leaf).shape;
+    const held = (start) => {
+      const moved = forward({ id: leaf, start });
+      return pushed.some((h) => moved.get(h).start <= bound);
+    };
+    const from = Math.max(bound, dates.get(leaf).start);
+    if (cap <= from || !held(from)) return from;
+    const steps = clock.count(from, cap) - 1;
+    if (held(cap)) return cap;
+    // Holders only move later as it slips, so the last start still held is found by halving.
+    let lo = 0;
+    let hi = steps;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (held(clock.add(from, mid))) lo = mid;
+      else hi = mid;
+    }
+    return clock.add(from, lo);
+  };
 
   // Backward pass for float and the critical path.
   const projectEnd = new Map();
@@ -324,9 +388,14 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
         const holders = predLeaves.filter((l) => l !== leaf);
         if (startBased) {
           // A summary starts with its first subtask, so while another subtask holds
-          // the summary's start early enough, this one can't affect the link.
-          const others = holders.map((l) => dates.get(l).start);
-          if (others.length && Math.min(...others) <= predShape.clock.add(limit, -predShape.span)) continue;
+          // the summary's start early enough, this one can't affect the link: until it
+          // pushes that subtask past it (BUG-001).
+          if (holders.length) {
+            const { clock: pc, span: ps } = predShape;
+            const until = heldUntil(leaf, holders, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
+            if (until === Infinity) continue;
+            if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
+          }
         } else {
           // A summary finishes with its last subtask, so this one can't affect the link
           // until it finishes after the others. That only shows when the link is already
@@ -358,10 +427,16 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       for (const leaf of leaves) {
         const d = dates.get(leaf);
         const latestStart = requiredStart(dep, predLate, d.shape, cal, true);
-        // A summary starts with its first subtask, so another one may be holding the rule.
-        const others = leaves.filter((l) => l !== leaf).map((l) => dates.get(l).start);
-        if (dep.type === 'SS' && others.length && Math.min(...others) <= latestStart) continue;
-        const limit = Math.max(d.shape.clock.add(latestStart, d.shape.span), d.end);
+        // A summary starts with its first subtask, so another one may be holding the rule,
+        // until this one pushes it past (BUG-001).
+        const others = leaves.filter((l) => l !== leaf);
+        let start = latestStart;
+        if (dep.type === 'SS' && others.length) {
+          const until = heldUntil(leaf, others, latestStart, d.shape.clock.add(late.get(leaf), -d.shape.span));
+          if (until === Infinity) continue;
+          if (until > -Infinity) start = Math.max(start, until);
+        }
+        const limit = Math.max(d.shape.clock.add(start, d.shape.span), d.end);
         if (limit < late.get(leaf)) {
           late.set(leaf, limit);
           tightened = true;
