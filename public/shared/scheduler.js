@@ -250,19 +250,17 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     };
   }
 
-  // Forward pass. `pin` ({ id, start }) puts one leaf at a given start, to see where the
-  // tasks after it would go if it slipped there (BUG-001); the schedule itself has none.
-  const forward = (pin = null) => {
-  const dates = new Map();
-  for (const id of order) {
+  // Forward pass: one task's dates from those of its predecessors and subtasks (`get`).
+  // `pin` puts a leaf at a given start, to see where the tasks after it would go if it
+  // slipped there (BUG-001); the schedule itself has none.
+  const place = (id, get, pin) => {
     const { task, project } = byId.get(id);
     if (isSummary(id)) {
-      const kids = children.get(id).map((k) => dates.get(k));
-      dates.set(id, {
+      const kids = children.get(id).map((k) => get(k));
+      return {
         start: Math.min(...kids.map((k) => k.start)),
         end: Math.max(...kids.map((k) => k.end)),
-      });
-      continue;
+      };
     }
     const cal = calendars.get(project.id);
     const byDates = tracksDates(task);
@@ -273,13 +271,13 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     const deps = effectiveDeps.get(id);
     const followsLinks = !pinned && task.startSet === false && deps.length > 0;
     const shape = { milestone: isPointMilestone(task), span, clock };
-    const pinnedHere = pin?.id === id;
-    let start = pinnedHere ? pin.start : followsLinks ? -Infinity : requested;
+    const pinnedHere = pin !== undefined;
+    let start = pinnedHere ? pin : followsLinks ? -Infinity : requested;
     let driverId = null;
     let linkStart = null;
     const conflicts = [];
     for (const dep of deps) {
-      const required = requiredStart(dep, dates.get(dep.taskId), shape, cal, isFirm(dep));
+      const required = requiredStart(dep, get(dep.taskId), shape, cal, isFirm(dep));
       if (linkStart === null || required > linkStart) linkStart = required;
       if (pinnedHere) continue;
       if (pinned) {
@@ -289,11 +287,35 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
         driverId = dep.taskId;
       }
     }
-    dates.set(id, { start, end: clock.add(start, span), requested, driverId, conflicts, pinned, followsLinks, linkStart, shape });
-  }
-  return dates;
+    return { start, end: clock.add(start, span), requested, driverId, conflicts, pinned, followsLinks, linkStart, shape };
   };
-  const dates = forward();
+  const dates = new Map();
+  for (const id of order) dates.set(id, place(id, (k) => dates.get(k)));
+  const position = new Map(order.map((id, i) => [id, i]));
+
+  // Where the tasks up to `upTo` (in order) would start if `leaf` slipped to `start`.
+  // Only what the slip actually moves is worked out again; the rest keeps its dates.
+  const slips = new Map();
+  const slipTo = (leaf, start, upTo) => {
+    const key = `${leaf}\u0000${start}`;
+    const known = slips.get(key);
+    if (known && known.upTo >= upTo) return known.get;
+    const moved = new Map();
+    const get = (id) => moved.get(id) ?? dates.get(id);
+    moved.set(leaf, place(leaf, get, start));
+    for (let i = position.get(leaf) + 1; i <= upTo; i++) {
+      const id = order[i];
+      const touched = isSummary(id)
+        ? children.get(id).some((k) => moved.has(k))
+        : effectiveDeps.get(id).some((dep) => moved.has(dep.taskId));
+      if (!touched) continue;
+      const next = place(id, get);
+      const was = dates.get(id);
+      if (next.start !== was.start || next.end !== was.end) moved.set(id, next);
+    }
+    slips.set(key, { upTo, get });
+    return get;
+  };
 
   // Leaves each leaf pushes, through links (to a summary: to each of its subtasks).
   const pushes = new Map();
@@ -305,51 +327,73 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       }
     }
   }
+  // Whether `from` pushes `to`, directly or through other tasks. Links only push later
+  // in `order`, so the search stops at `to`'s place in it.
   const reachCache = new Map();
-  const reachableFrom = (leaf) => {
-    if (reachCache.has(leaf)) return reachCache.get(leaf);
+  const pushesOn = (from, to) => {
+    if (!reachCache.has(from)) reachCache.set(from, new Map());
+    const known = reachCache.get(from);
+    if (known.has(to)) return known.get(to);
+    const limit = position.get(to);
     const seen = new Set();
-    const stack = [...(pushes.get(leaf) ?? [])];
-    while (stack.length) {
-      const next = stack.pop();
-      if (seen.has(next)) continue;
-      seen.add(next);
-      stack.push(...(pushes.get(next) ?? []));
+    const stack = [from];
+    let found = false;
+    while (stack.length && !found) {
+      for (const next of pushes.get(stack.pop()) ?? []) {
+        if (next === to) found = true;
+        else if (position.get(next) < limit && !seen.has(next)) {
+          seen.add(next);
+          stack.push(next);
+        }
+      }
     }
-    reachCache.set(leaf, seen);
-    return seen;
+    known.set(to, found);
+    return found;
   };
   // A summary starts with its first subtask, so while another subtask starts by `bound`
   // the summary's start is held there whatever `leaf` does. But a subtask that `leaf`
   // pushes through links moves along when it slips, and stops holding once pushed past
   // `bound` (BUG-001). Returns the latest start, up to `cap`, that `leaf` can slip to while
   // one of `holders` still starts by `bound`; Infinity if one that it can't push does.
-  const heldUntil = (leaf, holders, bound, cap) => {
-    const reach = reachableFrom(leaf);
+  // The dates never change, so the same question always has the same answer: the
+  // firm-lead loop and the phase passes ask many of them again. `group` names the holders.
+  const heldCache = new Map();
+  const heldUntil = (leaf, holders, group, bound, cap) => {
+    let at = heldCache;
+    for (const k of [group, leaf, bound]) {
+      if (!at.has(k)) at.set(k, new Map());
+      at = at.get(k);
+    }
+    if (!at.has(cap)) at.set(cap, findHeldUntil(leaf, holders, bound, cap));
+    return at.get(cap);
+  };
+  const findHeldUntil = (leaf, holders, bound, cap) => {
     // One it can't push holds for good: by `bound`, or by its own start, as then it isn't
     // the first subtask and never becomes it by slipping.
     const settled = Math.max(bound, dates.get(leaf).start);
-    if (holders.some((h) => !reach.has(h) && dates.get(h).start <= settled)) return Infinity;
-    const pushed = holders.filter((h) => reach.has(h) && dates.get(h).start <= bound);
+    if (holders.some((h) => !pushesOn(leaf, h) && dates.get(h).start <= settled)) return Infinity;
+    const pushed = holders.filter((h) => pushesOn(leaf, h) && dates.get(h).start <= bound);
     if (!pushed.length) return -Infinity;
     const { clock } = dates.get(leaf).shape;
+    const upTo = Math.max(...pushed.map((h) => position.get(h)));
     const held = (start) => {
-      const moved = forward({ id: leaf, start });
-      return pushed.some((h) => moved.get(h).start <= bound);
+      const moved = slipTo(leaf, start, upTo);
+      return pushed.some((h) => moved(h).start <= bound);
     };
     const from = Math.max(bound, dates.get(leaf).start);
     if (cap <= from || !held(from)) return from;
-    const steps = clock.count(from, cap) - 1;
     if (held(cap)) return cap;
-    // Holders only move later as it slips, so the last start still held is found by halving.
-    let lo = 0;
-    let hi = steps;
+    // Holders only move later as it slips, so the last day still held is found by halving
+    // the days between; the answer is the last working day up to it.
+    let lo = from;
+    let hi = cap;
     while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (held(clock.add(from, mid))) lo = mid;
+      const mid = Math.floor((lo + hi) / 2);
+      if (held(mid)) lo = mid;
       else hi = mid;
     }
-    return clock.add(from, lo);
+    const last = clock.prev(lo);
+    return last >= from ? last : clock.next(from);
   };
 
   // Backward pass for float and the critical path.
@@ -362,10 +406,13 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   const late = new Map();
   for (const [id, { project }] of byId) if (!isSummary(id)) late.set(id, dates.get(id).shape.clock.prev(projectEnd.get(project.id)));
   // Only the tasks in `late` are measured, so the same pass can measure one phase: links
-  // to or from tasks outside it are left out.
-  const backwardPass = (late) => { for (let i = order.length - 1; i >= 0; i--) {
+  // to or from tasks outside it are left out. With `changed`, only the tasks whose late
+  // finish has changed since the last pass are worked from, as nothing else can tighten;
+  // each task this tightens joins them.
+  const backwardPass = (late, changed = null) => { for (let i = order.length - 1; i >= 0; i--) {
     const id = order[i];
     if (isSummary(id) || !late.has(id)) continue;
+    if (changed && !changed.has(id)) continue;
     const { project, task } = byId.get(id);
     const d = dates.get(id);
     // A complete task's links are history. A task set by hand or by dates won't move for
@@ -392,7 +439,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           // pushes that subtask past it (BUG-001).
           if (holders.length) {
             const { clock: pc, span: ps } = predShape;
-            const until = heldUntil(leaf, holders, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
+            const until = heldUntil(leaf, holders, dep.taskId, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
             if (until === Infinity) continue;
             if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
           }
@@ -403,18 +450,21 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           const others = holders.map((l) => dates.get(l).end);
           if (others.length) limit = Math.max(limit, Math.max(...others));
         }
-        if (late.has(leaf) && limit < late.get(leaf)) late.set(leaf, limit);
+        if (late.has(leaf) && limit < late.get(leaf)) {
+          late.set(leaf, limit);
+          changed?.add(leaf);
+        }
       }
     }
   } };
 
   // A task on a firm lead can slip only as far as its predecessor can, since it must
-  // stay ahead of wherever the predecessor ends up. Says whether anything tightened.
+  // stay ahead of wherever the predecessor ends up. Returns the tasks it tightened.
   const firmLinks = [...byId.keys()].flatMap((id) => (byId.get(id).task.deps || [])
     .filter((dep) => isFirm(dep) && byId.has(dep.taskId))
     .map((dep) => ({ id, dep })));
   const holdFirmLeads = (late) => {
-    let tightened = false;
+    const tightened = new Set();
     for (const { id, dep } of firmLinks) {
       const predLeaves = leavesOf(dep.taskId);
       if (!predLeaves.every((l) => late.has(l))) continue;
@@ -424,6 +474,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       };
       const cal = calendars.get(byId.get(id).project.id);
       const leaves = leavesOf(id).filter((l) => byId.get(l).task.status !== 'complete' && late.has(l));
+      const group = `firm\u0000${leaves.join('\u0000')}`;
       for (const leaf of leaves) {
         const d = dates.get(leaf);
         const latestStart = requiredStart(dep, predLate, d.shape, cal, true);
@@ -432,14 +483,14 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
         const others = leaves.filter((l) => l !== leaf);
         let start = latestStart;
         if (dep.type === 'SS' && others.length) {
-          const until = heldUntil(leaf, others, latestStart, d.shape.clock.add(late.get(leaf), -d.shape.span));
+          const until = heldUntil(leaf, others, group, latestStart, d.shape.clock.add(late.get(leaf), -d.shape.span));
           if (until === Infinity) continue;
           if (until > -Infinity) start = Math.max(start, until);
         }
         const limit = Math.max(d.shape.clock.add(start, d.shape.span), d.end);
         if (limit < late.get(leaf)) {
           late.set(leaf, limit);
-          tightened = true;
+          tightened.add(leaf);
         }
       }
     }
@@ -447,9 +498,11 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   };
   // Tightening a task can tighten what leads to it, so repeat until nothing changes.
   const settle = (late) => {
+    let changed = null;
     for (let pass = 0; pass <= byId.size; pass++) {
-      backwardPass(late);
-      if (!holdFirmLeads(late)) break;
+      backwardPass(late, changed);
+      changed = holdFirmLeads(late);
+      if (!changed.size) break;
     }
   };
   settle(late);
