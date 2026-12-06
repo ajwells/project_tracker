@@ -2,7 +2,7 @@
 id: TASK-002
 type: task
 title: Keep dist/project-tracker.html from falling behind the code
-status: later
+status: planned
 effort: S
 source: Claude
 created: 2026-12-03
@@ -10,6 +10,8 @@ suggest_area: build
 suggest_priority: medium
 suggest_type: task
 suggest_why: Every client change can silently leave the committed file stale. Session of 2026-11-30.
+approved: Proposed fix · 2026-12-06 14:05
+rank: 1
 ---
 
 ## Notes
@@ -27,3 +29,4 @@ suggest_why: Every client change can silently leave the committed file stale. Se
 - 2026-12-03 15:30 Claude drafted it from docs/session-log.md
 - 2026-12-03 18:54 you kept it for later (a possible future task)
 - 2026-12-06 14:05 Claude proposed a fix: a test comparing a fresh build to dist/ (dist is stale now, since BUG-014)
+- 2026-12-06 14:41 you approved Claude's fix (Proposed fix · 2026-12-06 14:05)
