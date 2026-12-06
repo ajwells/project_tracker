@@ -1,0 +1,33 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "missed": "task list in 4 should show like all other tasks filling in the start and end"
+  },
+  "chips": {
+    "q1": [
+      "two"
+    ],
+    "q2": [
+      "bracket"
+    ],
+    "q3": [
+      "end"
+    ],
+    "q4": [
+      "Gantt (Claude's pick)",
+      "Timeline (Claude's pick)",
+      "Exports follow (Claude's pick)",
+      "Task panel: Start and End (Claude's pick)"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

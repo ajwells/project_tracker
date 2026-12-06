@@ -1,0 +1,27 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "missed": "Need an option to turn off "
+  },
+  "chips": {
+    "q1": [
+      "both"
+    ],
+    "q2": [
+      "line"
+    ],
+    "q3": [
+      "All projects Timeline and Gantt (Claude's pick)"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

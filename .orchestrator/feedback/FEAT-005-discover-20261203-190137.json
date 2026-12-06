@@ -1,0 +1,32 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "q1": "and add date picker"
+  },
+  "chips": {
+    "q1": [
+      "hide"
+    ],
+    "q2": [
+      "clip"
+    ],
+    "q3": [
+      "Project Gantt",
+      "PNG / SVG / PowerPoint exports",
+      "Timeline page"
+    ],
+    "q4": [
+      "Until reload, like collapse"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

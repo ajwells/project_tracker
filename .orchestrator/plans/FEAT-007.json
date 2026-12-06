@@ -1,0 +1,75 @@
+{
+ "kind": "feature",
+ "id": "FEAT-007",
+ "title": "timeline sub tasks should be organized based on tasks",
+ "area": "",
+ "approved": "2026-12-04 21:11",
+ "page": "FEAT-007-plan.html",
+ "label": "FEAT-007 · Plan: group the Timeline by phase",
+ "heard": [
+  "Bars below the Timeline's band are grouped by phase in task-list order: the phase's bar, then its subtasks packed by date beneath it, with a faint line before the next group.",
+  "Tasks under no phase go together in one group at the end, packed by date. That's your call over my pick.",
+  "All tasks groups the same way, with a small phase name instead of a bar; the All projects Timeline groups by phase inside each project; exports follow.",
+  "Two things I'm deciding for you (flag if wrong): the last group is labeled \"Other\", and a group with nothing to show (every task hidden or outside the From / To window) is left out with its line."
+ ],
+ "decisions": [
+  {
+   "text": "Groups hang from top-level tasks (phases); everything under a phase stays in its group",
+   "ref": "D-040"
+  },
+  {
+   "text": "Groups come in task-list order",
+   "ref": "D-041"
+  },
+  {
+   "text": "A faint line between groups",
+   "ref": "D-042"
+  },
+  {
+   "text": "Inside a group, the phase bar first, then its subtasks packed into shared rows by date",
+   "ref": "D-043"
+  },
+  {
+   "text": "All tasks groups the same way, with a small phase name starting each group instead of the bar",
+   "ref": "D-044"
+  },
+  {
+   "text": "Tasks under no phase share one group at the end, packed by date, labeled \"Other\"",
+   "ref": "D-045; the label is Claude's call"
+  },
+  {
+   "text": "The All projects Timeline: each project, then its phases in task-list order",
+   "ref": "D-046"
+  },
+  {
+   "text": "A group with nothing to show (hidden or outside the date window) is left out, with its line",
+   "ref": "Claude's call"
+  },
+  {
+   "text": "Milestones above the band, the date window, hides and colors are unchanged; exports use the same layout",
+   "ref": "round 1 playback"
+  }
+ ],
+ "example": {
+  "title": "The result on a two-phase plan",
+  "html": "<svg viewBox=\"0 0 860 330\" style=\"width:100%;max-width:860px\">\n  <text x=\"430\" y=\"18\" font-size=\"11\" fill=\"currentColor\" text-anchor=\"middle\" font-weight=\"600\">Gate review</text>\n  <path d=\"M430 40 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/>\n  <rect x=\"20\" y=\"34\" width=\"820\" height=\"24\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".15\"/>\n  <text x=\"220\" y=\"50\" font-size=\"10\" fill=\"currentColor\" text-anchor=\"middle\">Dec '26</text><text x=\"640\" y=\"50\" font-size=\"10\" fill=\"currentColor\" text-anchor=\"middle\">Jan '27</text>\n  <rect x=\"20\" y=\"70\" width=\"420\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"1\"/><text x=\"26\" y=\"83\" font-size=\"10\" fill=\"#1c1c1a\" font-weight=\"600\">Design · Dec 1 – Dec 30</text>\n  <rect x=\"20\" y=\"94\" width=\"120\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"26\" y=\"107\" font-size=\"10\" fill=\"#1c1c1a\">Requirements</text><rect x=\"150\" y=\"94\" width=\"240\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"156\" y=\"107\" font-size=\"10\" fill=\"#1c1c1a\">Drawings</text>\n  <rect x=\"40\" y=\"118\" width=\"90\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"46\" y=\"131\" font-size=\"10\" fill=\"#1c1c1a\">Vendor quotes</text>\n  <line x1=\"20\" y1=\"146\" x2=\"840\" y2=\"146\" stroke=\"currentColor\" stroke-opacity=\".18\"/>\n  <rect x=\"300\" y=\"156\" width=\"540\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"1\"/><text x=\"306\" y=\"169\" font-size=\"10\" fill=\"#1c1c1a\" font-weight=\"600\">Build · Dec 18 – Jan 29</text>\n  <rect x=\"300\" y=\"180\" width=\"220\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"306\" y=\"193\" font-size=\"10\" fill=\"#1c1c1a\">Order parts</text><rect x=\"530\" y=\"180\" width=\"310\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"536\" y=\"193\" font-size=\"10\" fill=\"#1c1c1a\">Assemble</text>\n  <rect x=\"530\" y=\"204\" width=\"120\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"536\" y=\"217\" font-size=\"10\" fill=\"#1c1c1a\">Paint</text>\n  <line x1=\"20\" y1=\"232\" x2=\"840\" y2=\"232\" stroke=\"currentColor\" stroke-opacity=\".18\"/>\n  <text x=\"20\" y=\"248\" font-size=\"10\" fill=\"currentColor\" opacity=\".6\">Other</text>\n  <rect x=\"60\" y=\"254\" width=\"110\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"66\" y=\"267\" font-size=\"10\" fill=\"#1c1c1a\">Site survey</text><rect x=\"470\" y=\"254\" width=\"150\" height=\"18\" rx=\"4\" fill=\"#8f86e8\" fill-opacity=\"0.75\"/><text x=\"476\" y=\"267\" font-size=\"10\" fill=\"#1c1c1a\">Training</text>\n  <text x=\"20\" y=\"300\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Key items, task-list order. Each phase's bar first, its subtasks packed by date under it, a faint line before the next group (D-040 – D-043).</text>\n  <text x=\"20\" y=\"316\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Tasks under no phase share one \"Other\" group at the end (D-045). On All tasks a small phase name starts each group instead of the bar (D-044).</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-007 is planned in the charts area as one piece of work"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-007",
+   "title": "Group the Timeline by phase",
+   "head": true,
+   "area": "charts",
+   "checklist": [
+    "Timeline groups: items carry their phase; projectGroups and the All projects groups split each project into phase groups in task-list order, plus \"Other\" at the end",
+    "Layout: lanes packed per group (phase bar first), a faint line between groups, and a small phase name on All tasks",
+    "Empty groups left out (hidden tasks, the From / To window); milestones unchanged",
+    "Exports (PNG / SVG / PowerPoint) follow; logic tests for grouping and order",
+    "Browser tests: CSP V3 and a two-phase plan on Key items and All tasks, the All projects Timeline, loose tasks in Other, with a hide and a date window; dist rebuilt"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q1": [
+      "top"
+    ],
+    "q2": [
+      "outline"
+    ],
+    "q3": [
+      "rule"
+    ],
+    "q4": [
+      "pack"
+    ],
+    "q5": [
+      "Yes, grouped, with a small phase label instead of a bar (Claude's pick)"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

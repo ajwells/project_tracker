@@ -1,0 +1,75 @@
+{
+ "kind": "feature",
+ "id": "FEAT-010",
+ "title": "milestones with a date range",
+ "area": "",
+ "approved": "2026-12-04 21:55",
+ "page": "FEAT-010-plan.html",
+ "label": "FEAT-010 · Plan: milestones that last several days",
+ "heard": [
+  "A milestone can last several days: an event from its start to its end. It schedules like a task (moves and keeps its length; set by hand, it holds and shows a conflict) but is drawn and counted as a milestone.",
+  "Gantt: a diamond at each end joined by a line, labeled \"Dec 1 – 3\". Timeline: the label over a bracket, two diamonds joined on the band. Exports follow. Panel: an optional \"Ends\" date. Tasks list: its start and end like any task.",
+  "My calls (flag if wrong): it's stored as a milestone with a length, so an empty Ends means length 0, exactly today's milestones, and old files load unchanged; dragging it on the Gantt moves the whole range; FEAT-009's project labels work on it too."
+ ],
+ "decisions": [
+  {
+   "text": "A milestone can last several days: an event from its start to its end",
+   "ref": "D-052"
+  },
+  {
+   "text": "Links treat it like a task: after it waits for its end, before it finishes by its start",
+   "ref": "D-053"
+  },
+  {
+   "text": "When work before it slips it moves and keeps its length; set by hand, it holds and shows a conflict",
+   "ref": "D-061"
+  },
+  {
+   "text": "Gantt: a diamond at each end joined by a line, labeled with the range (\"Dec 1 – 3\")",
+   "ref": "D-056, D-062"
+  },
+  {
+   "text": "Timeline: the label over a bracket, two diamonds joined on the band",
+   "ref": "D-057"
+  },
+  {
+   "text": "Task panel: an optional \"Ends\" date; empty means one day, as today",
+   "ref": "D-058"
+  },
+  {
+   "text": "Shows on the Gantt, Timeline, exports, panel, and the Tasks list with its start and end like any task",
+   "ref": "D-055, D-060"
+  },
+  {
+   "text": "Stored as a milestone with a length; old files and today's milestones are unchanged",
+   "ref": "Claude's call"
+  },
+  {
+   "text": "Dragging it on the Gantt moves the whole range; FEAT-009's project labels work on it",
+   "ref": "Claude's call"
+  }
+ ],
+ "example": {
+  "title": "A milestone that lasts three days, next to an ordinary one",
+  "html": "<svg viewBox=\"0 0 860 260\" style=\"width:100%;max-width:860px\">\n  <text x=\"20\" y=\"16\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">GANTT</text>\n  <line x1=\"20\" y1=\"44\" x2=\"420\" y2=\"44\" stroke=\"currentColor\" stroke-opacity=\".12\"/>\n  <text x=\"20\" y=\"48\" font-size=\"11\" fill=\"currentColor\">Range build</text><rect x=\"150\" y=\"37\" width=\"90\" height=\"14\" rx=\"3\" fill=\"#8f86e8\" fill-opacity=\".8\"/>\n  <line x1=\"20\" y1=\"76\" x2=\"420\" y2=\"76\" stroke=\"currentColor\" stroke-opacity=\".12\"/>\n  <text x=\"20\" y=\"80\" font-size=\"11\" fill=\"currentColor\">Range open days</text>\n  <path d=\"M250 70 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/><line x1=\"256\" y1=\"76\" x2=\"294\" y2=\"76\" stroke=\"#8f86e8\" stroke-width=\"3\"/><path d=\"M300 70 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/>\n  <text x=\"314\" y=\"80\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Dec 1 – 3</text>\n  <line x1=\"20\" y1=\"108\" x2=\"420\" y2=\"108\" stroke=\"currentColor\" stroke-opacity=\".12\"/>\n  <text x=\"20\" y=\"112\" font-size=\"11\" fill=\"currentColor\">Gate review</text><path d=\"M330 102 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/><text x=\"344\" y=\"112\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Dec 8</text>\n  <text x=\"470\" y=\"16\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">TIMELINE</text>\n  <text x=\"590\" y=\"44\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" text-anchor=\"middle\">Range open days</text>\n  <text x=\"590\" y=\"58\" font-size=\"10\" fill=\"currentColor\" opacity=\".7\" text-anchor=\"middle\">Dec 1 – Dec 3</text>\n  <path d=\"M560 66 v6 h60 v-6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\"/><line x1=\"590\" y1=\"72\" x2=\"590\" y2=\"96\" stroke=\"currentColor\" stroke-opacity=\".3\"/>\n  <text x=\"720\" y=\"58\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" text-anchor=\"middle\">Gate review</text>\n  <text x=\"720\" y=\"72\" font-size=\"10\" fill=\"currentColor\" opacity=\".7\" text-anchor=\"middle\">Dec 8</text><line x1=\"720\" y1=\"78\" x2=\"720\" y2=\"96\" stroke=\"currentColor\" stroke-opacity=\".3\"/>\n  <rect x=\"470\" y=\"96\" width=\"370\" height=\"22\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".15\"/>\n  <path d=\"M560 101 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/><line x1=\"566\" y1=\"107\" x2=\"614\" y2=\"107\" stroke=\"#8f86e8\" stroke-width=\"3\"/><path d=\"M620 101 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/><path d=\"M720 101 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/>\n  <text x=\"20\" y=\"160\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">TASK PANEL</text>\n  <rect x=\"20\" y=\"170\" width=\"400\" height=\"44\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/>\n  <text x=\"32\" y=\"197\" font-size=\"11\" fill=\"currentColor\">☑ Milestone     Date [Dec 1]     Ends [Dec 3]   (empty = one day)</text>\n  <text x=\"470\" y=\"160\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">WHEN RANGE BUILD SLIPS 2 DAYS</text>\n  <text x=\"470\" y=\"186\" font-size=\"11\" fill=\"currentColor\">Range open days moves to Dec 3 – 5 and keeps its 3 days.</text>\n  <text x=\"470\" y=\"204\" font-size=\"11\" fill=\"currentColor\">Set by hand instead: it stays put and shows a conflict.</text>\n  <text x=\"20\" y=\"244\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Tasks list: a ranged milestone shows its start and end like any task. A milestone with no Ends date is exactly as today.</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-010 is planned in the scheduling area as one piece of work"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-010",
+   "title": "Milestones that last several days",
+   "head": true,
+   "area": "scheduling",
+   "checklist": [
+    "Store (both storage modes): a milestone may have a length, set from an Ends date on its own day clock; empty Ends = 0 as today; checked on update; kept by export and import; logic tests",
+    "Scheduler: a ranged milestone schedules like a task (links, moves keeping its length, set by hand holds with a conflict, float and critical path); logic tests including the random-plan checks",
+    "Task panel: an optional Ends date when Milestone is ticked; Tasks list shows its start and end",
+    "Gantt: two diamonds joined by a line and a \"Dec 1 – 3\" label; dragging moves the range; links attach at the right ends",
+    "Timeline: label over a bracket, two diamonds joined on the band; staggering counts its width; exports follow",
+    "Browser tests: make one, slip its predecessor, set by hand → conflict, each chart and export, a one-day milestone unchanged; breakage checks; dist rebuilt"
+   ]
+  }
+ ]
+}

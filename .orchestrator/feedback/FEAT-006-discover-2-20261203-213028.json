@@ -1,0 +1,25 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q1": [
+      "top"
+    ],
+    "q2": [
+      "red"
+    ],
+    "q3": [
+      "A \"Phase paths\" box, on by default"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

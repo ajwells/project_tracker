@@ -1,0 +1,27 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "q4": "there isnt an example from the real case"
+  },
+  "chips": {
+    "q1": [
+      "summary"
+    ],
+    "q2": [
+      "color"
+    ],
+    "q3": [
+      "draw"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

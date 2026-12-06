@@ -1,0 +1,31 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "q1": "but with auto as default if I don't want to select specific dates",
+    "q2": "make a task to confirm this is the correct decision"
+  },
+  "chips": {
+    "q1": [
+      "exact"
+    ],
+    "q2": [
+      "keep"
+    ],
+    "q3": [
+      "eye"
+    ],
+    "q4": [
+      "drop"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}

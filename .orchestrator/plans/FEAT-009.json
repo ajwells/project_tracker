@@ -1,0 +1,61 @@
+{
+ "kind": "feature",
+ "id": "FEAT-009",
+ "title": "project/task indication for milestones in all project view",
+ "area": "",
+ "approved": "2026-12-04 21:18",
+ "page": "FEAT-009-plan.html",
+ "label": "FEAT-009 · Plan: project and phase on milestones in All projects",
+ "heard": [
+  "Milestones on the All projects Timeline and Gantt say their project and phase on a small second line in the project's color.",
+  "A \"Project labels\" box turns it off, on by default; exports follow it.",
+  "Two calls of mine (flag if wrong): on the Gantt the line goes beside the milestone's date at the right of its diamond, since the label column already shows the project row above; and FEAT-007, being built now, is the Timeline's other change, so this one is built after it merges."
+ ],
+ "decisions": [
+  {
+   "text": "A milestone shows its project and its phase (top-level task); with no phase, just its project",
+   "ref": "D-047"
+  },
+  {
+   "text": "A small second line in the project's color, before the date",
+   "ref": "D-048"
+  },
+  {
+   "text": "On the All projects Timeline and the All projects Gantt; a project's own pages are unchanged",
+   "ref": "D-049"
+  },
+  {
+   "text": "A \"Project labels\" toolbar box on both, on by default; lasts until reload, and exports follow it",
+   "ref": "D-050"
+  },
+  {
+   "text": "On the Gantt the line goes beside the milestone's date, right of its diamond",
+   "ref": "Claude's call"
+  },
+  {
+   "text": "Built after FEAT-007 merges, since both change the Timeline's layout",
+   "ref": "Claude's call"
+  }
+ ],
+ "example": {
+  "title": "The All projects Timeline with Project labels on",
+  "html": "<svg viewBox=\"0 0 860 190\" style=\"width:100%;max-width:860px\">\n  <rect x=\"20\" y=\"0\" width=\"92\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"27\" y=\"14\" font-size=\"10.5\" fill=\"currentColor\">☑ Conflicts</text><rect x=\"120\" y=\"0\" width=\"120\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"#7c8cf8\" stroke-opacity=\"1\"/><text x=\"127\" y=\"14\" font-size=\"10.5\" fill=\"currentColor\">☑ Project labels</text>\n  <text x=\"300\" y=\"22\" font-size=\"11\" fill=\"currentColor\" text-anchor=\"middle\" font-weight=\"600\">Gate review</text><text x=\"300\" y=\"35\" font-size=\"9.5\" fill=\"#8f86e8\" text-anchor=\"middle\">CSP V3 · Phase 1 · Dec 18</text><line x1=\"300\" y1=\"39\" x2=\"300\" y2=\"104\" stroke=\"currentColor\" stroke-opacity=\".3\"/><path d=\"M300 104 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/>\n  <text x=\"430\" y=\"62\" font-size=\"11\" fill=\"currentColor\" text-anchor=\"middle\" font-weight=\"600\">Gate review</text><text x=\"430\" y=\"75\" font-size=\"9.5\" fill=\"#3cc9b0\" text-anchor=\"middle\">Range upgrade · Build · Dec 22</text><line x1=\"430\" y1=\"79\" x2=\"430\" y2=\"104\" stroke=\"currentColor\" stroke-opacity=\".3\"/><path d=\"M430 104 l6 6 l-6 6 l-6 -6z\" fill=\"#3cc9b0\"/>\n  <text x=\"640\" y=\"22\" font-size=\"11\" fill=\"currentColor\" text-anchor=\"middle\" font-weight=\"600\">First flight</text><text x=\"640\" y=\"35\" font-size=\"9.5\" fill=\"#8f86e8\" text-anchor=\"middle\">CSP V3 · Jan 20</text><line x1=\"640\" y1=\"39\" x2=\"640\" y2=\"104\" stroke=\"currentColor\" stroke-opacity=\".3\"/><path d=\"M640 104 l6 6 l-6 6 l-6 -6z\" fill=\"#8f86e8\"/>\n  <rect x=\"20\" y=\"98\" width=\"820\" height=\"24\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".15\"/>\n  <text x=\"20\" y=\"150\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">All projects Timeline. Two milestones named \"Gate review\" now say whose they are. \"First flight\" sits under no phase, so it shows its project only.</text>\n  <text x=\"20\" y=\"166\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">The second line is in the project's color. Unticking Project labels brings back today's labels (name and date); exports follow the box. The All projects Gantt adds the same line to milestone labels.</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-009 is planned in the charts area as one piece of work, after FEAT-007"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-009",
+   "title": "Project and phase on milestones in All projects",
+   "head": true,
+   "area": "charts",
+   "checklist": [
+    "Timeline: milestone items on the All projects Timeline carry \"<project> · <phase>\"; labels get a second line in the project's color; staggering accounts for the taller label",
+    "Gantt: milestone date labels on the All projects Gantt gain the same text",
+    "A \"Project labels\" box on both toolbars, on by default, until reload; exports follow it",
+    "Browser tests: two projects' same-named milestones told apart, no-phase milestones, the box off and on, exports; a project's own Timeline unchanged; dist rebuilt"
+   ]
+  }
+ ]
+}

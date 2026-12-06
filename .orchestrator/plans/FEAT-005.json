@@ -1,0 +1,103 @@
+{
+ "kind": "feature",
+ "id": "FEAT-005",
+ "title": "Subtasks under a main task are hidable but don't decrease the calendar. I want to be able to fully hide a subtask so another one can clearly be seen in a gantt chart",
+ "area": "",
+ "approved": "2026-12-03 19:11",
+ "page": "FEAT-005-plan.html",
+ "label": "FEAT-005 · Plan: hide tasks and pick dates on the Gantt",
+ "heard": [
+  "Hide the tasks you choose so the chart's dates shrink to what's left, and add a From / To date picker that's Auto unless you pick dates.",
+  "Both only change the view, last until reload, and carry into the Timeline and exports with a legend note.",
+  "One change from what I played back: I've split it into two tasks (hiding, then the date window), since each can ship and be reviewed on its own. Say so under Change if you'd rather have one."
+ ],
+ "decisions": [
+  {
+   "text": "Hide the tasks you choose, one at a time",
+   "ref": "D-022"
+  },
+  {
+   "text": "An eye button on each row of a project's Gantt; \"N hidden · Show all\" in the toolbar brings them back",
+   "ref": "D-028"
+  },
+  {
+   "text": "The chart's dates fit what's still showing; a summary like Phase 1 keeps its real dates and is cut at the edge with a mark",
+   "ref": "D-023"
+  },
+  {
+   "text": "Arrows and lead/lag labels into or out of a hidden task are dropped; ! badges stay on visible tasks",
+   "ref": "D-029"
+  },
+  {
+   "text": "Hides apply to the project Gantt, the Timeline page and PNG / SVG / PowerPoint exports, not the portfolio Gantt or Tasks list",
+   "ref": "D-024"
+  },
+  {
+   "text": "Hides and the date window last until reload, like collapse",
+   "ref": "D-025, D-030"
+  },
+  {
+   "text": "A From / To date picker sets the chart's dates exactly, with any zoom; Auto when no dates are picked",
+   "ref": "D-026, note round 2"
+  },
+  {
+   "text": "A task wholly outside the window keeps an empty row with an arrow mark at the edge; TASK-006 checks this once built",
+   "ref": "D-027, note round 2"
+  },
+  {
+   "text": "Exports get a legend line when tasks are hidden or the dates are picked",
+   "ref": "D-031"
+  },
+  {
+   "text": "View only: scheduling, links, float and conflicts are untouched (assumed, not ticked)",
+   "ref": "playback, rounds 1–3"
+  },
+  {
+   "text": "Two tasks, hiding first, then the date window (Claude's call; change it below if you want one piece)",
+   "ref": "this page"
+  }
+ ],
+ "example": {
+  "title": "The result: CSP V3 with Raytheon Flight Orders hidden and Dec 11 – Jan 29 picked",
+  "html": "<svg viewBox=\"0 0 860 250\" style=\"width:100%;max-width:860px\">\n  <rect x=\"8\" y=\"8\" width=\"150\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"15\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">Zoom  Fit | Day | Week</text>\n  <rect x=\"168\" y=\"8\" width=\"110\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"175\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">From  Dec 11</text><rect x=\"284\" y=\"8\" width=\"100\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"291\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">To  Jan 29</text><rect x=\"390\" y=\"8\" width=\"46\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"397\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">Auto</text>\n  <rect x=\"446\" y=\"8\" width=\"150\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"#7c8cf8\" stroke-opacity=\"1\"/><text x=\"453\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">1 hidden · Show all  v</text>\n  <line x1=\"8\" y1=\"40\" x2=\"852\" y2=\"40\" stroke=\"currentColor\" stroke-opacity=\".2\"/>\n  <text x=\"230\" y=\"56\" font-size=\"10\" fill=\"currentColor\" opacity=\".7\">Dec 11</text>\n  <text x=\"840\" y=\"56\" font-size=\"10\" fill=\"currentColor\" opacity=\".7\" text-anchor=\"end\">Jan 29</text>\n  <text x=\"34\" y=\"78\" font-size=\"11\" fill=\"currentColor\">Phase 1</text><rect x=\"230\" y=\"66\" width=\"615\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\".25\"/><path d=\"M239 69 l-6 5 l6 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><text x=\"244\" y=\"78\" font-size=\"10\" fill=\"currentColor\">Phase 1  (Nov 22 – Jan 29)</text>\n  <text x=\"34\" y=\"102\" font-size=\"11\" fill=\"currentColor\">TU/EU Checkout at Crane</text><rect x=\"230\" y=\"90\" width=\"150\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"235\" y=\"102\" font-size=\"10\" fill=\"currentColor\">Crane</text>\n  <text x=\"34\" y=\"126\" font-size=\"11\" fill=\"currentColor\">system at campbell</text><path d=\"M396 116 l6 6 l-6 6 l-6 -6z\" fill=\"currentColor\"/>\n  <text x=\"34\" y=\"150\" font-size=\"11\" fill=\"currentColor\">TU/EU Checkout SIMO</text><rect x=\"410\" y=\"138\" width=\"150\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"415\" y=\"150\" font-size=\"10\" fill=\"currentColor\">SIMO</text>\n  <text x=\"34\" y=\"174\" font-size=\"11\" fill=\"currentColor\">Aircraft Integration</text><rect x=\"600\" y=\"162\" width=\"40\" height=\"16\" rx=\"3\" fill=\"#d9534f\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"605\" y=\"174\" font-size=\"10\" fill=\"currentColor\">AI</text>\n  <text x=\"34\" y=\"198\" font-size=\"11\" fill=\"currentColor\">Flight Test 2</text><rect x=\"650\" y=\"186\" width=\"195\" height=\"16\" rx=\"3\" fill=\"#d9534f\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"655\" y=\"198\" font-size=\"10\" fill=\"currentColor\">Flight Test 2</text>\n  <g transform=\"translate(12 93)\" opacity=\".8\"><ellipse cx=\"7\" cy=\"5\" rx=\"7\" ry=\"4.5\" fill=\"none\" stroke=\"currentColor\"/><circle cx=\"7\" cy=\"5\" r=\"2\" fill=\"currentColor\"/></g>\n  <path d=\"M380 98 h10 v40 h20\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" marker-end=\"url(#ah)\"/>\n  <text x=\"34\" y=\"226\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Raytheon Flight Orders is hidden (eye on hover in the names column), so the chart starts Dec 11. Phase 1 is cut at the left edge: its real dates are in the tooltip.</text>\n  <text x=\"34\" y=\"242\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Exports get the legend line \"1 task hidden · Dec 11 – Jan 29\". Its arrow into Crane is gone; float and conflicts are unchanged.</text>\n  <defs><marker id=\"ah\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"currentColor\"/></marker></defs>\n</svg>"
+ },
+ "lines": [
+  "FEAT-005 becomes a parent in the charts area, with 2 new tasks: hiding tasks, then the date window"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-005",
+   "title": "Hide tasks and pick dates on the Gantt",
+   "head": true,
+   "area": "charts"
+  },
+  {
+   "id": "new",
+   "title": "Hide tasks on the Gantt",
+   "under": "FEAT-005",
+   "new": true,
+   "area": "charts",
+   "checklist": [
+    "Eye button on each row of a project's Gantt names column (shown on hover); hides kept with collapse, cleared on reload",
+    "\"N hidden · Show all\" in the toolbar lists hidden tasks to show one or all",
+    "Chart dates fit the bars still showing; a summary reaching past an edge is cut with a mark, real dates in its tooltip",
+    "Arrows and lead/lag labels into or out of hidden tasks dropped; conflict badges stay",
+    "Same hides on the Timeline page and in PNG / SVG / PowerPoint exports, with a \"N tasks hidden\" legend line",
+    "Browser tests: hide, Show all, the range shrinking (CSP V3 shape), Timeline, exports; logic tests unchanged"
+   ]
+  },
+  {
+   "id": "new",
+   "title": "Date window: From / To on the Gantt",
+   "under": "FEAT-005",
+   "new": true,
+   "area": "charts",
+   "checklist": [
+    "From and To fields on a project's Gantt toolbar, Auto when empty; they set the chart's dates exactly at any zoom",
+    "Bars crossing an edge are cut with the same mark; a task wholly outside keeps an empty row with an edge arrow",
+    "Lasts until reload; follows into the Timeline and exports, and the legend line names the dates",
+    "Browser tests: exact range at Fit and Week, Auto, rows outside the window, exports"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+---
+id: project
+---
+
+## you · 2026-12-03 18:52
+start the local server for testing
+
+## Claude · 2026-12-03 18:54
+Started: **http://localhost:3000** (running in the background of this Claude session, `npm start`, default settings).
+
+- `SAVE_DATA` is off, so each browser keeps its own projects. Your CSP V3 export is in `debug/` if you want to import it.
+- It also listens on your network (`192.168.8.149`, `100.99.239.3`) with no password, as decided in D-017; TASK-001 tracks that.
+- Client changes need only a tab reload; scheduler changes in `public/shared/` need a restart only when `SAVE_DATA` is on.
+
+To stop it, ask me in the terminal.
+
+## you · 2026-12-03 21:15
+where is the unhide button?
+
+## Claude · 2026-12-03 21:16
+There isn't a separate unhide button: it's the **"1 hidden"** drop-down in the chart's toolbar (TASK-007, D-028). It only appears once something is hidden, on that project's **Gantt** and **Timeline**:
+
+- open it and pick **Show all**, or **Show <task name>** to bring back just one;
+- reloading the page also brings everything back, since hides last until reload (D-025).
+
+On a window about 1400px wide, with From / To filled in, the toolbar wraps and the drop-down sits at the start of the **second line**, under the zoom buttons: easy to miss.
+
+If you'd rather it look like a button (say "1 hidden · Show all" with the list in a menu), or sit somewhere else, press **Make it an item** on your message and it'll go through triage.
+
+## you · 2026-12-04 21:52
+is the dist being updated with every change?
+
+## Claude · 2026-12-05 00:15
+Yes. Every change that touches the app's code ends with `dist/project-tracker.html` rebuilt and committed:
+- **Items I build myself:** I rebuild it before committing, so it's in that item's commit (BUG-010, FEAT-009).
+- **Items built in parallel** (FEAT-007, FEAT-008): their helpers were told *not* to rebuild it, so the two branches couldn't conflict over that one generated file. I rebuilt it on master right after each merge, as its own commit ("Rebuild dist after FEAT-007" / "…FEAT-008").
+- **Test-only changes** (BUG-008, BUG-009) don't change the app, so the file doesn't change.
+
+**Checked just now:** I rebuilt it from master's current code and compared it with the committed file. They're the same apart from line endings.
+
+**One wrinkle:** the build copies each source file byte for byte, and Git on Windows rewrites files with Windows line endings on checkout. So a rebuild can differ only in line endings, which changes nothing in how it works. If you'd like the file to come out byte-identical every time, the build could normalize line endings. Say so and I'll add it as an item.
+
+## you · 2026-12-05 08:09
+Provide a detailed summary how the critical path works especially with multiple tasks and subtasks under a project
+
+## Claude · 2026-12-05 08:50
+Here's how it works today, in the order the app works it out (all of it is in `public/shared/scheduler.js`).
+
+**1. Earliest dates first (the forward pass).** Every task gets its earliest dates from its links, a start set by hand, or its dates (if tracked by dates). Only tasks with no subtasks are scheduled; a **summary** (a task with subtasks) simply spans from its earliest subtask's start to its latest subtask's finish.
+
+**2. Each project has its own finish.** A project's finish is the latest finish of any of its tasks. Every task starts out allowed to finish as late as its own project's finish, counted on its project's calendar. Projects don't share a finish: a task in project A is never critical just because project B ends later.
+
+**3. Latest dates, working backwards (the backward pass).** Going from the last task to the first, each link lowers how late the task before it can finish and still let the task after it keep its dates:
+- **FS:** the earlier task must finish in time for the next to start (minus its lag); **SS:** start in time; **FF:** finish in time; **SF:** start in time for the other's finish.
+- Leads and lags are counted on the link's own days (working or calendar), and each task's days on its own calendar, so links between projects with different days off are handled.
+- A task with several links takes the tightest one.
+
+**4. Float and the red path.** A task's **float** is the working days between its finish and that latest finish. It's **critical** (red on the Gantt) when its float is 0 or less and it isn't complete. A **summary** shows the smallest float of its open subtasks, and is critical if any of its subtasks is.
+
+**How subtasks and summaries take part** (the part you asked about):
+- **A link into a summary** applies to each of its subtasks. So if "Phase 2" waits for "Design", Design's latest finish is set by whichever Phase 2 subtask needs it soonest, usually the first one.
+- **A link from a summary that depends on its finish** (FS, FF): the summary finishes with its last subtask. Only the subtask finishing last can push the link; the others have room until they'd finish after it.
+- **A link from a summary that depends on its start** (SS, SF): the summary starts with its first subtask. While another subtask already starts early enough, a later one can't affect the link.
+- **Example:** Project P has phases "Build" (subtasks Frame → Wire → Inspect, each FS) and "Fit-out", with Build → Fit-out (FS). P's finish is Fit-out's last subtask. Working back: Fit-out's first subtask sets the latest finish for Build, which applies to Build's last subtask, Inspect. That passes back to Wire and then Frame. If Wire also had a side task "Order panels" (Order panels → Wire, FS) that finishes 3 days before Wire needs it, Order panels has 3 days of float and isn't red, while Frame, Wire and Inspect are.
+
+**Special cases:**
+- **Complete tasks** are history: their links no longer hold anything back, and they're never red.
+- **A task that won't move** (set by hand, or tracked by dates) keeps its dates even when a link says otherwise. The task before it is measured against where it actually sits, so if it already breaks that link, it shows **negative float**: how many days it must come earlier to mend it.
+- **Links between projects** count the same way. A task in project A can be critical because it pushes a task in project B that drives B's finish.
+- **Firm leads** (a negative SS or SF lag, if that setting is on) are a rule both ways: a task on one can slip only as far as its predecessor can, so the app repeats the backward pass until nothing changes.
+
+**Phase paths** (the "Phase paths" box on the Gantt): each top-level summary (a phase) also gets its own path to its own finish, using only links between its own tasks. It's drawn in the phase's color where it isn't already red. It changes no float or health; it just shows what drives each phase's finish, even when that phase isn't on the project's critical path.
+
+**Known gaps, both open:**
+- **BUG-001** (being fixed now): when a summary has an SS or SF link out of its start, another subtask is taken to hold that start, even when that subtask is itself pushed along by the slipping one. Those tasks show **more** float than they really have: a slip can look safe when it moves the finish. Rare (5 in 5,000 random plans), but it's the risky direction.
+- **BUG-002** (proposed fix on the item): in plans whose projects have different days off, float can come out a day or two **short**, so a task looks more urgent than it is.

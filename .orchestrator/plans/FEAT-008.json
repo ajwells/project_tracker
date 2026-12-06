@@ -1,0 +1,61 @@
+{
+ "kind": "feature",
+ "id": "FEAT-008",
+ "title": "Hiding projects from all projects view",
+ "area": "",
+ "approved": "2026-12-04 21:12",
+ "page": "FEAT-008-plan.html",
+ "label": "FEAT-008 · Plan: hide projects from All projects",
+ "heard": [
+  "You want to hide some projects from All projects, so the projects you're working on aren't lost among old or parked ones.",
+  "Every choice below is my pick and marked as one. Flag any that's wrong, and say how, under Change something."
+ ],
+ "decisions": [
+  {
+   "text": "Saved with the project: a \"Hide from All projects\" box in Project settings, kept across reloads and in exports and imports",
+   "ref": "Claude's pick"
+  },
+  {
+   "text": "A hidden project is left out of All projects: its cards, the tiles (Active projects, Open tasks, Late, At risk, Cross-project links), Needs attention, and the All projects Gantt, Timeline and Links tabs",
+   "ref": "Claude's pick"
+  },
+  {
+   "text": "The sidebar keeps hidden projects under a collapsed \"Hidden (N)\" group at the bottom, so their own pages still open as before",
+   "ref": "Claude's pick"
+  },
+  {
+   "text": "\"Show N hidden projects\" on All projects brings them back there until you reload, like the charts' hides",
+   "ref": "Claude's pick, like D-025"
+  },
+  {
+   "text": "Scheduling is untouched: cross-project links to or from a hidden project still count, and still show on the visible project's own Gantt",
+   "ref": "Claude's pick"
+  },
+  {
+   "text": "Export all projects includes hidden ones; a new project starts visible",
+   "ref": "Claude's pick"
+  }
+ ],
+ "example": {
+  "title": "All projects with two projects hidden",
+  "html": "<svg viewBox=\"0 0 860 250\" style=\"width:100%;max-width:860px\">\n  <rect x=\"4\" y=\"4\" width=\"200\" height=\"240\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".2\"/>\n  <text x=\"16\" y=\"26\" font-size=\"11\" fill=\"currentColor\" font-weight=\"600\">All projects</text>\n  <text x=\"16\" y=\"52\" font-size=\"9\" fill=\"currentColor\" opacity=\".5\">PROJECTS</text>\n  <text x=\"16\" y=\"74\" font-size=\"11\" fill=\"currentColor\">● CSP V3</text><text x=\"16\" y=\"96\" font-size=\"11\" fill=\"currentColor\">● Range upgrade</text>\n  <text x=\"16\" y=\"128\" font-size=\"11\" fill=\"currentColor\" opacity=\".5\">▸ Hidden (2)</text>\n  <text x=\"28\" y=\"150\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Old pilot</text><text x=\"28\" y=\"168\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">2025 test plan</text>\n  <text x=\"230\" y=\"26\" font-size=\"14\" fill=\"currentColor\" font-weight=\"600\">All projects</text>\n  <rect x=\"640\" y=\"12\" width=\"210\" height=\"22\" rx=\"4\" fill=\"none\" stroke=\"#7c8cf8\"/><text x=\"650\" y=\"27\" font-size=\"10.5\" fill=\"currentColor\">☐ Show 2 hidden projects</text>\n  <rect x=\"230\" y=\"44\" width=\"120\" height=\"44\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"242\" y=\"64\" font-size=\"14\" fill=\"currentColor\" font-weight=\"600\">2</text><text x=\"242\" y=\"80\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Active projects</text>\n  <rect x=\"360\" y=\"44\" width=\"120\" height=\"44\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"372\" y=\"64\" font-size=\"14\" fill=\"currentColor\" font-weight=\"600\">7</text><text x=\"372\" y=\"80\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Open tasks</text>\n  <rect x=\"230\" y=\"104\" width=\"190\" height=\"62\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><circle cx=\"244\" cy=\"120\" r=\"4\" fill=\"#7c8cf8\"/><text x=\"254\" y=\"124\" font-size=\"11\" fill=\"currentColor\" font-weight=\"600\">CSP V3</text><text x=\"242\" y=\"146\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">3 open · 1 at risk</text><rect x=\"430\" y=\"104\" width=\"190\" height=\"62\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><circle cx=\"444\" cy=\"120\" r=\"4\" fill=\"#3cc9b0\"/><text x=\"454\" y=\"124\" font-size=\"11\" fill=\"currentColor\" font-weight=\"600\">Range upgrade</text><text x=\"442\" y=\"146\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">3 open · 1 at risk</text>\n  <text x=\"230\" y=\"196\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Hidden projects are left out of these cards, the tiles, Needs attention, and the All projects Gantt, Timeline and Links tabs.</text>\n  <text x=\"230\" y=\"212\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Their own pages work as before (sidebar ▸ Hidden). Ticking “Show 2 hidden projects” brings them back here until you reload.</text>\n  <text x=\"230\" y=\"228\" font-size=\"10\" fill=\"currentColor\" opacity=\".5\">Hide or unhide a project in Project settings: ☑ Hide from All projects. Scheduling and cross-project links are unchanged.</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-008 is planned in the interface area as one piece of work"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-008",
+   "title": "Hide projects from All projects",
+   "head": true,
+   "area": "interface",
+   "checklist": [
+    "Store: a saved \"hidden\" setting on a project (server and local mode), checked on update, kept by export and import; logic tests",
+    "Project settings: a \"Hide from All projects\" box",
+    "All projects: hidden projects left out of the cards, tiles and Needs attention, and the All projects Gantt, Timeline and Links; \"Show N hidden projects\" until reload",
+    "Sidebar: a collapsed \"Hidden (N)\" group at the bottom",
+    "Browser tests: hide and unhide, the tiles' counts, each All projects tab, Show hidden, a hidden project's own page and a cross-project link still working; dist rebuilt"
+   ]
+  }
+ ]
+}

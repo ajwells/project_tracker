@@ -1,0 +1,75 @@
+{
+ "kind": "feature",
+ "id": "FEAT-006",
+ "title": "How to discern a critical path for two seperate sub tasks",
+ "area": "",
+ "approved": "2026-12-03 21:37",
+ "page": "FEAT-006-plan.html",
+ "label": "FEAT-006 · Plan: a critical path for each phase",
+ "heard": [
+  "Each top-level phase shows the chain that drives its own finish, in its own outline color, beside the project's red critical path.",
+  "Only the drawing changes, a \"Phase paths\" box turns it on and off (on by default), and exports follow the box.",
+  "One thing I'm deciding for you (flag it if wrong): within a phase, only links between that phase's own tasks count. A task that feeds the next phase but not its own phase's finish isn't on its phase's path."
+ ],
+ "decisions": [
+  {
+   "text": "Each top-level summary (phase) gets its own critical path: the tasks under it with no float against that phase's finish",
+   "ref": "D-033, D-037"
+  },
+  {
+   "text": "Measured only through links between the phase's own tasks; firm and fixed links count as they do today (D-004)",
+   "ref": "Claude's call, this page"
+  },
+  {
+   "text": "Each phase's path gets its own outline color from a fixed set (not red, not the conflict color), with a legend entry naming the phase",
+   "ref": "D-034"
+  },
+  {
+   "text": "A task on both paths stays project red; phase colors appear only where they differ",
+   "ref": "D-038"
+  },
+  {
+   "text": "Drawing only: float, critical, At risk, the task panel and the overview are unchanged; the tooltip adds \"Drives <phase>'s finish\"",
+   "ref": "D-035"
+  },
+  {
+   "text": "A \"Phase paths\" box beside Critical path on a project's Gantt, on by default; PNG / SVG / PowerPoint exports follow it",
+   "ref": "D-039"
+  },
+  {
+   "text": "Project Gantt and its exports only; the portfolio Gantt and the Timeline are unchanged",
+   "ref": "Claude's call, this page"
+  },
+  {
+   "text": "A completed task is never on a phase path, as for the critical path today",
+   "ref": "scheduler rule"
+  },
+  {
+   "text": "Phases that end with the project (like CSP V3's Phase 1) add nothing new",
+   "ref": "D-036, round 2"
+  }
+ ],
+ "example": {
+  "title": "The result on a made-up two-phase plan",
+  "html": "<svg viewBox=\"0 0 860 300\" style=\"width:100%;max-width:860px\">\n  <rect x=\"8\" y=\"8\" width=\"108\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"15\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">☑ Critical path</text><rect x=\"122\" y=\"8\" width=\"112\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"#7c8cf8\" stroke-opacity=\"1\"/><text x=\"129\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">☑ Phase paths</text><rect x=\"240\" y=\"8\" width=\"92\" height=\"20\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.35\"/><text x=\"247\" y=\"22\" font-size=\"10.5\" fill=\"currentColor\">☑ Conflicts</text>\n  <g font-size=\"10\" fill=\"currentColor\">\n    <rect x=\"350\" y=\"13\" width=\"18\" height=\"10\" rx=\"2\" fill=\"none\" stroke=\"#e5534b\" stroke-width=\"2\"/><text x=\"373\" y=\"22\">Critical path</text>\n    <rect x=\"450\" y=\"13\" width=\"18\" height=\"10\" rx=\"2\" fill=\"none\" stroke=\"#f0a040\" stroke-width=\"2\"/><text x=\"473\" y=\"22\">Design path</text>\n  </g>\n  <line x1=\"8\" y1=\"40\" x2=\"852\" y2=\"40\" stroke=\"currentColor\" stroke-opacity=\".2\"/>\n  <text x=\"20\" y=\"62\" font-size=\"11\" fill=\"currentColor\" font-weight=\"600\">Design</text><rect x=\"230\" y=\"55\" width=\"330\" height=\"6\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".45\"/>\n  <text x=\"34\" y=\"86\" font-size=\"11\" fill=\"currentColor\">Requirements</text><rect x=\"230\" y=\"74\" width=\"120\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"#f0a040\" stroke-opacity=\"1\" stroke-width=\"2\"/><text x=\"235\" y=\"86\" font-size=\"10\" fill=\"currentColor\">Requirements</text>\n  <text x=\"34\" y=\"110\" font-size=\"11\" fill=\"currentColor\">Drawings</text><rect x=\"360\" y=\"98\" width=\"200\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"#f0a040\" stroke-opacity=\"1\" stroke-width=\"2\"/><text x=\"365\" y=\"110\" font-size=\"10\" fill=\"currentColor\">Drawings</text>\n  <text x=\"34\" y=\"134\" font-size=\"11\" fill=\"currentColor\">Vendor quotes</text><rect x=\"230\" y=\"122\" width=\"150\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\"0.25\" stroke-width=\"1\"/><text x=\"235\" y=\"134\" font-size=\"10\" fill=\"currentColor\">Vendor quotes</text>\n  <text x=\"20\" y=\"158\" font-size=\"11\" fill=\"currentColor\" font-weight=\"600\">Build</text><rect x=\"360\" y=\"151\" width=\"485\" height=\"6\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".45\"/>\n  <text x=\"34\" y=\"182\" font-size=\"11\" fill=\"currentColor\">Order parts</text><rect x=\"390\" y=\"170\" width=\"170\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"#e5534b\" stroke-opacity=\"1\" stroke-width=\"2\"/><text x=\"395\" y=\"182\" font-size=\"10\" fill=\"currentColor\">Order parts</text>\n  <text x=\"34\" y=\"206\" font-size=\"11\" fill=\"currentColor\">Assemble</text><rect x=\"570\" y=\"194\" width=\"275\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"#e5534b\" stroke-opacity=\"1\" stroke-width=\"2\"/><text x=\"575\" y=\"206\" font-size=\"10\" fill=\"currentColor\">Assemble</text>\n  <text x=\"34\" y=\"230\" font-size=\"11\" fill=\"currentColor\">Paint</text><rect x=\"570\" y=\"218\" width=\"120\" height=\"16\" rx=\"3\" fill=\"#5b6478\" fill-opacity=\".6\" stroke=\"currentColor\" stroke-opacity=\"0.25\" stroke-width=\"1\"/><text x=\"575\" y=\"230\" font-size=\"10\" fill=\"currentColor\">Paint</text>\n  <path d=\"M350 82 h4 v24 h4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" marker-end=\"url(#ah)\"/><path d=\"M380 130 h4 v48 h4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" marker-end=\"url(#ah)\"/><path d=\"M560 178 h4 v24 h4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" marker-end=\"url(#ah)\"/><path d=\"M560 178 h4 v48 h4\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" marker-end=\"url(#ah)\"/>\n  <text x=\"20\" y=\"256\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Made-up plan (D-036). Design ends before the project does, so today nothing in it is red. With Phase paths on, Requirements → Drawings, which drive Design's finish, get Design's own color.</text>\n  <text x=\"20\" y=\"272\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Vendor quotes has float within Design, so it stays plain. Build ends with the project: its path is the project's, so it stays red (D-038). Tooltip on Drawings: \"Drives Design's finish\".</text>\n  <text x=\"20\" y=\"288\" font-size=\"10\" fill=\"currentColor\" opacity=\".75\">Float, At risk and the task panel are unchanged (D-035). CSP V3 today has one phase ending with the project, so it looks exactly as it does now.</text>\n  <defs><marker id=\"ah\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"currentColor\"/></marker></defs>\n</svg>"
+ },
+ "lines": [
+  "FEAT-006 is planned in the scheduling area as one piece of work (the per-phase pass, then its drawing on the Gantt)"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-006",
+   "title": "A critical path for each phase on the Gantt",
+   "head": true,
+   "area": "scheduling",
+   "checklist": [
+    "Scheduler: for each top-level summary, a backward pass to that summary's finish over its own tasks and links; each leaf gets the phase it drives (if any). Float and health untouched",
+    "Logic tests: two phases ending at different times, parallel chains in one phase, links leaving the phase, firm links, completed tasks, a single phase ending with the project (no change)",
+    "Gantt: a \"Phase paths\" box beside Critical path, on by default; phase colors on bars not already red; a legend entry per phase that has a path; tooltip line",
+    "Exports (PNG / SVG / PowerPoint) follow the box and carry the legend entries",
+    "Browser tests: colors and legend on a two-phase plan, the box off and on, red wins on overlap, CSP V3 unchanged",
+    "Breakage checks for the new rules; dist rebuilt"
+   ]
+  }
+ ]
+}
