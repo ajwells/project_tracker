@@ -1,0 +1,3 @@
+# The static build (scripts/build-static.js) matches exact text in public/index.html,
+# so public/ is checked out with LF line endings whatever core.autocrlf says.
+public/** text=auto eol=lf
