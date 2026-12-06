@@ -2,7 +2,7 @@
 id: TASK-002
 type: task
 title: Keep dist/project-tracker.html from falling behind the code
-status: doing
+status: done
 effort: S
 source: Claude
 created: 2026-12-03
@@ -29,6 +29,24 @@ worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\TASK-002
 
 ## Progress
 - 2026-12-06 Building the approved fix in worktree TASK-002: test/static-build.test.js and a rebuilt dist/.
+- 2026-12-06 Paused: build-static.js failed on a CRLF checkout of public/index.html. You picked B (.gitattributes). Finished on 1019810.
+
+## Summary
+- **New test** `test/static-build.test.js`, part of `npm test`. It builds into a temp folder and compares the result with `dist/project-tracker.html`, ignoring `\r`. If they differ it fails with "dist is out of date: run `npm run build:static`". The build script and the app are unchanged.
+- **`.gitattributes`** (your choice, option B): `public/** text=auto eol=lf`. In a fresh checkout with `core.autocrlf true`, which includes every worktree, `public/index.html` had CRLF. The build script then stopped with "index.html no longer has …". Now public/ checks out with LF everywhere, so every checkout builds the same bytes.
+- **`dist/` rebuilt.** It had been built from a CRLF checkout and was missing the BUG-014 `settle` change.
+- All of this is in one commit on `item/TASK-002-keep-dist-project-tracker-html`: 1019810.
+
+## Evidence
+- `node --test test/static-build.test.js` on the old `dist/`: **fails** with "dist is out of date: run `npm run build:static`".
+- `npm run build:static` wrote `dist\project-tracker.html` (835 KB, 23 modules). The test then **passes**.
+- I took the old file and turned its escaped `\r\n` into `\n`. It still differs from the new build at line 446, and the new build has BUG-014's `settled = Math.max(bound, dates.get(leaf).start)`. So the old file really was stale, not just different in line endings.
+- I added `// stale check` to the end of `public/shared/preview.js`, and the test **failed**. After I restored the file, it **passed** again.
+- `npm test`: 341 tests, 341 pass, 0 fail.
+- `node --test --test-force-exit browser-tests/static.test.js` on the rebuilt file: 3 tests, 3 pass.
+- In the worktree, after re-checkout, `git ls-files --eol public` shows all 28 files as `w/lf`.
+
+**To check:** after the merge, run `npm test` on master. Then open `dist/project-tracker.html` from disk and check that it loads and that firm-lead dates settle as in the served app. To see the guard work, change any file in `public/` without rebuilding: `npm test` should fail with "dist is out of date".
 
 ## History
 - 2026-12-03 15:30 Claude drafted it from docs/session-log.md
