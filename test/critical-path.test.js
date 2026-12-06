@@ -199,6 +199,30 @@ for (const [label, fields] of [['set by hand', { manual: true }], ['tracked by d
   });
 }
 
+// BUG-002: a task already behind was held to where it sits, so the tasks feeding it were
+// measured as if pushing it a day made things worse. Across calendars the first days of a
+// push can fall on days the broken link doesn't count, and those are float.
+test('the tasks feeding a task already behind keep the days that make nothing worse', () => {
+  const projects = [
+    project('every-day', [
+      task('A', { duration: 2 }), // Mon Jun 1 to Tue Jun 2
+      task('B', { startSet: false, duration: 3, deps: [dep('A')] }), // Wed Jun 3 to Fri Jun 5
+      task('E', { duration: 40 }), // ends the project
+    ], { workWeekends: true }),
+    project('weekdays', [
+      // Starts Fri Jun 5, before B finishes: B is a day behind. Finishing on the weekend
+      // instead, it would still need C to start on Monday, so the link gets no worse.
+      task('C', { start: '2026-06-05', trackBy: 'dates', finish: '2026-06-12', duration: 6, deps: [dep('B')] }),
+      task('D', { duration: 40 }),
+    ]),
+  ];
+  const tasks = schedule(...projects);
+  assert.deepEqual(tasks.get('C').conflicts, ['B']);
+  // B itself is still a day behind; A can slip over the weekend.
+  assert.deepEqual(flags(tasks, 'A', 'B'), { A: [2, false], B: [-1, true] });
+  assertMatchesSlips(projects, 'weekend');
+});
+
 test('a complete task no longer limits the tasks before it', () => {
   const tasks = schedule(project('p', [
     task('A', { duration: 10 }),
@@ -300,12 +324,15 @@ test("a subtask that isn't first, and never becomes it, can't affect its summary
   assertMatchesSlips(plan, 'k2 is not first');
 });
 
-// Random plans that had too much float before BUG-001's fix, and seed 2372 of the
-// every-option kind, which had too little for the same reason.
+// Random plans that had too much float before BUG-001's fix, seed 2372 of the every-option
+// kind, which had too little for the same reason, and two with too little before BUG-002's.
 for (const [seed, options] of [
   [451, { summaries: true }], [1633, { summaries: true }], [2038, { summaries: true }],
   [3332, { summaries: true }], [4565, { summaries: true }],
   [2372, { calendars: [{}, { workWeekends: true }], summaries: true, dates: true }],
+  // Too little float before BUG-002's fix.
+  [5102, { calendars: [{}, { workWeekends: true }], dates: true }],
+  [5898, { calendars: [{}, { workWeekends: true }], dates: true }],
 ]) {
   test(`random plan ${seed} (${Object.keys(options).join(', ')}) matches real slips`, () => {
     assertMatchesSlips(randomPlan(seed, options), `seed ${seed}`);
@@ -431,6 +458,7 @@ for (const [label, options] of [
   ['different calendars', { calendars: [{}, { workWeekends: true }] }],
   ['holidays', { calendars: [{ holidays: ['2026-05-25', '2026-07-03'] }, {}] }],
   ['tasks tracked by dates', { dates: true }],
+  ['tasks tracked by dates, different calendars', { calendars: [{}, { workWeekends: true }], dates: true }],
   ['summary tasks', { summaries: true }],
   ['milestones lasting several days', { calendars: [{}, {}], ranged: true }],
   ['all of it', { calendars: [{}, { workWeekends: true }], summaries: true, dates: true }],
