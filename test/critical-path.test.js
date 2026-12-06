@@ -268,6 +268,50 @@ for (const type of ['SS', 'SF']) {
   });
 }
 
+// BUG-001: another subtask holds a summary's start only while it isn't pushed along.
+test("a subtask that pushes the one holding its summary's start drives that start", () => {
+  const plan = [project('p', [
+    task('S'),
+    // k2 leads k1 by 5 days, so it starts the summary; but it moves whenever k1 does.
+    task('k1', { parentId: 'S', start: '2026-06-15', duration: 5 }),
+    task('k2', { parentId: 'S', startSet: false, duration: 3, deps: [dep('k1', 'SS', -5)] }),
+    task('B', { startSet: false, duration: 100, deps: [dep('S', 'SS', 0)] }),
+  ])];
+  const tasks = schedule(...plan);
+  assert.equal(tasks.get('S').start, '2026-06-08');
+  // It used to get the whole of B's length as float, as if k2 would stay put.
+  assert.equal(tasks.get('k1').float, 0);
+  assert.equal(tasks.get('k1').critical, true);
+  assertMatchesSlips(plan, 'k1 pushes k2');
+});
+
+test("a subtask that isn't first, and never becomes it, can't affect its summary's start", () => {
+  const plan = [project('p', [
+    task('S'),
+    task('k1', { parentId: 'S', start: '2026-06-01', duration: 5 }),
+    task('k2', { parentId: 'S', start: '2026-06-22', duration: 5 }),
+    task('B', { start: '2026-05-25', duration: 5, manual: true, deps: [dep('S', 'SS', 0)] }),
+    task('C', { start: '2026-06-01', duration: 80 }),
+  ])];
+  const tasks = schedule(...plan);
+  // The link into B is broken by k1, which starts first; k2 has room up to the finish.
+  assert.ok(tasks.get('k1').float < 0);
+  assert.equal(tasks.get('k2').critical, false);
+  assertMatchesSlips(plan, 'k2 is not first');
+});
+
+// Random plans that had too much float before BUG-001's fix, and seed 2372 of the
+// every-option kind, which had too little for the same reason.
+for (const [seed, options] of [
+  [451, { summaries: true }], [1633, { summaries: true }], [2038, { summaries: true }],
+  [3332, { summaries: true }], [4565, { summaries: true }],
+  [2372, { calendars: [{}, { workWeekends: true }], summaries: true, dates: true }],
+]) {
+  test(`random plan ${seed} (${Object.keys(options).join(', ')}) matches real slips`, () => {
+    assertMatchesSlips(randomPlan(seed, options), `seed ${seed}`);
+  });
+}
+
 test('FS and FF on a summary: only a subtask finishing last can drive it', () => {
   for (const type of ['FS', 'FF']) {
     const tasks = schedule(project('p', [
