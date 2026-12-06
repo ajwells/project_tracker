@@ -27,3 +27,6 @@ I hit a snag building the approved fix, and it needs your call because the fix s
 - **(C)** keep the script as it is. The test would then only pass in the main repo, and I can't run it in this worktree.
 
 Which one? A, B or C.
+
+## you · 2026-12-06 14:43
+b
