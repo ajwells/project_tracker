@@ -148,7 +148,8 @@ function requiredStart(dep, pred, succ, cal, firm = false) {
 // against the forward rule itself, to the last day on which the successor would still fit.
 // `pred` is { span, clock }. With `predEnd`, where the predecessor finishes now, a link
 // already broken is held to asking no more than it does now, rather than than it should.
-function latestFinish(dep, pred, succ, succLate, cal, firm, predEnd) {
+// `asIs` is the answer without `predEnd`, which is the answer too when the link isn't broken.
+function latestFinish(dep, pred, succ, succLate, cal, firm, predEnd, asIs) {
   const lag = dep.lag | 0;
   const { span, clock } = pred;
   const days = lagClock(dep, cal);
@@ -168,6 +169,7 @@ function latestFinish(dep, pred, succ, succLate, cal, firm, predEnd) {
   };
   const need = (end) => requiredStart(dep, { start: clock.add(end, -span), end }, succ, cal, firm);
   const target = predEnd === undefined || firm ? lateStart : Math.max(lateStart, need(predEnd));
+  if (target === lateStart && asIs !== undefined) return asIs;
   const fits = (end) => need(end) <= target;
   let finish = guess();
   for (let i = 0; i < 4000 && !fits(finish); i++) finish = clock.add(finish, -1);
@@ -437,7 +439,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       for (const leaf of predLeaves) {
         const predShape = dates.get(leaf).shape;
         let limit = latestFinish(dep, predShape, d.shape, succLate, succCal, isFirm(dep));
-        let held = latestFinish(dep, predShape, d.shape, succLate, succCal, isFirm(dep), dates.get(leaf).end);
+        let held = latestFinish(dep, predShape, d.shape, succLate, succCal, isFirm(dep), dates.get(leaf).end, limit);
         // Other subtasks hold the summary's start or finish while this one slips. This
         // takes them to stay put, which isn't so for one linked after this one.
         const holders = predLeaves.filter((l) => l !== leaf);
@@ -450,9 +452,6 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
             const until = heldUntil(leaf, holders, dep.taskId, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
             if (until === Infinity) continue;
             if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
-            const heldTo = heldUntil(leaf, holders, dep.taskId, pc.add(held, -ps), hold.has(leaf) ? pc.add(hold.get(leaf), -ps) : -Infinity);
-            if (heldTo === Infinity) held = Infinity;
-            else if (heldTo > -Infinity) held = Math.max(held, pc.add(heldTo, ps));
           }
         } else {
           // A summary finishes with its last subtask, so this one can't affect the link
@@ -466,6 +465,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           late.set(leaf, limit);
           changed?.add(leaf);
         }
+        // Never below the late finish, which may have allowed for the other subtasks.
         held = Math.max(held, limit);
         if (hold.has(leaf) && held < hold.get(leaf)) {
           hold.set(leaf, held);
