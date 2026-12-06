@@ -325,3 +325,52 @@ test('the store and the setting: a saved plan turns firm and back, with no dates
     assert.equal(store.snapshot().firmLeads, firmLeads);
   }
 });
+
+// Phases whose subtasks are tied by firm leads, each phase following the one before
+// through its summary. Each phase settles before the one feeding it is worked from, so
+// the time grows with the plan, not its square (BUG-014: 1,200 tasks took near 3 s).
+function phasePlan(phases, chained) {
+  const tasks = [];
+  for (let n = 0; n < phases; n++) {
+    tasks.push(task(`P${n}`, { deps: n ? [dep(`P${n - 1}`, 'SS', 5)] : [], startSet: n === 0 }));
+    for (let k = 0; k < 9; k++) {
+      tasks.push(task(`P${n}k${k}`, {
+        parentId: `P${n}`, startSet: n === 0 && k === 0,
+        deps: k ? [dep(chained ? `P${n}k${k - 1}` : `P${n}k0`, 'SS', -2)] : [],
+      }));
+    }
+  }
+  return project('p', tasks);
+}
+
+test('a big plan of phases tied by firm leads is quick', () => {
+  for (const chained of [false, true]) {
+    const plan = phasePlan(120, chained);
+    let fastest = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const copy = structuredClone(plan);
+      const began = performance.now();
+      computeSchedule([copy], TODAY);
+      fastest = Math.min(fastest, performance.now() - began);
+    }
+    assert.ok(fastest < 1000, `${chained ? 'chained' : 'after the first'}: ${Math.round(fastest)} ms`);
+  }
+});
+
+// Links that loop back through a broken firm lead can lower each other a few days at a
+// time. They used to stop after as many rounds as the plan has tasks, so adding tasks
+// that have nothing to do with them changed their float (BUG-014).
+test('tasks elsewhere in the plan never change float on a loop of firm leads', () => {
+  const loop = () => [
+    task('t0', { start: '2026-04-03', duration: 5, startSet: true }),
+    task('t1', { start: '2026-08-09', duration: 3, startSet: false, deps: [dep('t0', 'SS', -30)] }),
+    task('t2', { start: '2026-08-06', duration: 34, startSet: false }),
+    task('t3', { start: '2026-05-18', duration: 0, milestone: true, startSet: false, deps: [dep('t0', 'SF', -30), dep('t1', 'SS', 1)] }),
+    task('t4', { start: '2026-04-09', duration: 16, startSet: true, deps: [dep('t0', 'FS', -45), dep('t2', 'SS', -45)] }),
+  ];
+  const ids = ['t0', 't1', 't2', 't3', 't4'];
+  const alone = view(firm(project('p', loop())), ...ids);
+  const others = Array.from({ length: 60 }, (_, i) => task(`x${i}`, { start: '2026-03-02', duration: 1 }));
+  assert.deepEqual(view(firm(project('p', [...loop(), ...others])), ...ids), alone);
+  assert.deepEqual(alone.t3, [0, true]);
+});
