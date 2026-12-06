@@ -146,8 +146,9 @@ function requiredStart(dep, pred, succ, cal, firm = false) {
 // Latest finish the predecessor can take given a successor's late dates. Working back
 // can land off by a little when the days off differ on each clock, so the guess is walked
 // against the forward rule itself, to the last day on which the successor would still fit.
-// `pred` is { span, clock }.
-function latestFinish(dep, pred, succ, succLate, cal, firm) {
+// `pred` is { span, clock }. With `predEnd`, where the predecessor finishes now, a link
+// already broken is held to asking no more than it does now, rather than than it should.
+function latestFinish(dep, pred, succ, succLate, cal, firm, predEnd) {
   const lag = dep.lag | 0;
   const { span, clock } = pred;
   const days = lagClock(dep, cal);
@@ -165,7 +166,9 @@ function latestFinish(dep, pred, succ, succLate, cal, firm) {
         return clock.prev(days.add(lateStart, succ.milestone ? -lag : -1 - lag));
     }
   };
-  const fits = (end) => requiredStart(dep, { start: clock.add(end, -span), end }, succ, cal, firm) <= lateStart;
+  const need = (end) => requiredStart(dep, { start: clock.add(end, -span), end }, succ, cal, firm);
+  const target = predEnd === undefined || firm ? lateStart : Math.max(lateStart, need(predEnd));
+  const fits = (end) => need(end) <= target;
   let finish = guess();
   for (let i = 0; i < 4000 && !fits(finish); i++) finish = clock.add(finish, -1);
   for (let i = 0; i < 4000 && fits(clock.add(finish, 1)); i++) finish = clock.add(finish, 1);
@@ -409,7 +412,9 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   // to or from tasks outside it are left out. With `changed`, only the tasks whose late
   // finish has changed since the last pass are worked from, as nothing else can tighten;
   // each task this tightens joins them.
-  const backwardPass = (late, changed = null) => { for (let i = order.length - 1; i >= 0; i--) {
+  // `hold` is each task's last finish before any of its links asks for more than it does
+  // now: the same as its late finish unless a link is already broken (BUG-002).
+  const backwardPass = (late, hold, changed = null) => { for (let i = order.length - 1; i >= 0; i--) {
     const id = order[i];
     if (isSummary(id) || !late.has(id)) continue;
     if (changed && !changed.has(id)) continue;
@@ -420,9 +425,11 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     // moving a finish: it is held to where the task actually sits, whatever room or
     // lateness the task itself has, since only moving the task by hand changes that.
     // A task already behind is measured from where it sits too, since a predecessor can
-    // slip until it starts pushing the task, and from then on every day is a day worse.
+    // slip until it starts pushing the task, and from then on every day is a day worse:
+    // that is, past its hold, as days off can leave the first days of a push uncounted
+    // by its broken link (BUG-002).
     if (task.status === 'complete') continue;
-    const succLate = d.pinned ? d.end : Math.max(late.get(id), d.end);
+    const succLate = d.pinned ? d.end : late.get(id) >= d.end ? late.get(id) : Math.max(d.end, hold.get(id));
     const succCal = calendars.get(project.id);
     for (const dep of effectiveDeps.get(id)) {
       const startBased = dep.type === 'SS' || dep.type === 'SF';
@@ -430,6 +437,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       for (const leaf of predLeaves) {
         const predShape = dates.get(leaf).shape;
         let limit = latestFinish(dep, predShape, d.shape, succLate, succCal, isFirm(dep));
+        let held = latestFinish(dep, predShape, d.shape, succLate, succCal, isFirm(dep), dates.get(leaf).end);
         // Other subtasks hold the summary's start or finish while this one slips. This
         // takes them to stay put, which isn't so for one linked after this one.
         const holders = predLeaves.filter((l) => l !== leaf);
@@ -442,6 +450,9 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
             const until = heldUntil(leaf, holders, dep.taskId, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
             if (until === Infinity) continue;
             if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
+            const heldTo = heldUntil(leaf, holders, dep.taskId, pc.add(held, -ps), hold.has(leaf) ? pc.add(hold.get(leaf), -ps) : -Infinity);
+            if (heldTo === Infinity) held = Infinity;
+            else if (heldTo > -Infinity) held = Math.max(held, pc.add(heldTo, ps));
           }
         } else {
           // A summary finishes with its last subtask, so this one can't affect the link
@@ -449,9 +460,15 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           // broken or behind, since otherwise the last one is held to the same limit.
           const others = holders.map((l) => dates.get(l).end);
           if (others.length) limit = Math.max(limit, Math.max(...others));
+          if (others.length) held = Math.max(held, Math.max(...others));
         }
         if (late.has(leaf) && limit < late.get(leaf)) {
           late.set(leaf, limit);
+          changed?.add(leaf);
+        }
+        held = Math.max(held, limit);
+        if (hold.has(leaf) && held < hold.get(leaf)) {
+          hold.set(leaf, held);
           changed?.add(leaf);
         }
       }
@@ -499,8 +516,10 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   // Tightening a task can tighten what leads to it, so repeat until nothing changes.
   const settle = (late) => {
     let changed = null;
+    // Starts where late does (its project's finish, or its phase's); only links lower it.
+    const hold = new Map(late);
     for (let pass = 0; pass <= byId.size; pass++) {
-      backwardPass(late, changed);
+      backwardPass(late, hold, changed);
       changed = holdFirmLeads(late);
       if (!changed.size) break;
     }
