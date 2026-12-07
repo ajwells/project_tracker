@@ -5,7 +5,14 @@ title: Hide phases on project charts
 status: inbox
 source: you
 created: 2026-12-07
+suggest_area: charts
+suggest_priority: low
+suggest_type: feature
+suggest_links: TASK-007, FEAT-005
+suggest_dup: TASK-007
+suggest_why: Hiding on a project's charts (charts area: gantt.js, views/charts.js). TASK-007 (verified) may already do this. Every row of a project's Gantt, phases included, has the eye in the names column (gantt.js:694, hideable). Hiding a phase takes it and all its tasks off the project's Gantt, Timeline and exports, and the dates fit what's left. So the real ask is likely one of the things TASK-007 left out: hides that last past a reload (today they're kept only until the page reloads, ctx.js:36), hiding the phase's own bar while keeping its tasks, or hiding on All projects (which shows everything). Low, since the eye already covers the basic case. Not related to FEAT-012/013/014, which are about links; this is about what's shown.
 ---
 
 ## History
 - 2026-12-07 17:10 created by you (quick-add)
+- 2026-12-07 17:21 Claude suggested triage: charts, low, possible duplicate of TASK-007
