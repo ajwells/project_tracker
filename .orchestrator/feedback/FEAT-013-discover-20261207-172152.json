@@ -1,0 +1,28 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q1": [
+      "handle"
+    ],
+    "q2": [
+      "preview"
+    ],
+    "q3": [
+      "A project's own Gantt",
+      "Onto and from the other projects' rows at the end of a chart",
+      "The All projects Gantt (links between projects)",
+      "Onto a phase (a summary), not only single tasks"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}
