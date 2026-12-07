@@ -5,7 +5,7 @@ title: show dependencies, critical paths, and critical phase paths on all projec
 status: inbox
 source: you
 created: 2026-12-07
-round: FEAT-014-discover-3.html
+round: FEAT-014-discover-4.html
 suggest_area: charts
 suggest_priority: medium
 suggest_type: feature
@@ -19,3 +19,4 @@ suggest_why: All projects Gantt (charts area: portfolioRows in chart/gantt.js, v
 - 2026-12-07 17:44 Claude ran a discovery round: FEAT-014-discover.html (which arrows, what critical means across projects, phase paths, Key items)
 - 2026-12-07 19:00 Claude read round 1 (Links toggle, both kinds of path, picked phase paths, critical tasks join Key items: D-070 to D-073) and ran round 2: FEAT-014-discover-2.html
 - 2026-12-07 19:40 Claude read round 2 (path to a milestone you pick, one toolbar control, point or keep phase paths: D-084 to D-086) and ran round 3: FEAT-014-discover-3.html
+- 2026-12-07 20:30 Claude read round 3 (picker both ways, any task or phase, others faded, on project charts too: D-095 to D-098) and ran round 4: FEAT-014-discover-4.html

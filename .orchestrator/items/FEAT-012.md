@@ -5,7 +5,7 @@ title: linked tasks dependencies location in Gantt need to be changable (reorder
 status: inbox
 source: you
 created: 2026-12-07
-round: FEAT-012-discover-3.html
+round: FEAT-012-plan.html
 suggest_area: charts
 suggest_priority: medium
 suggest_type: feature
@@ -19,3 +19,4 @@ suggest_why: Gantt rows and their order (charts area: chart/gantt.js, views/char
 - 2026-12-07 17:30 Claude ran a discovery round: FEAT-012-discover.html (which rows, who places them, where it counts)
 - 2026-12-07 18:40 Claude read round 1 (linked rows; automatic and draggable; kept in this browser: D-064, D-065, D-066) and ran round 2: FEAT-012-discover-2.html
 - 2026-12-07 19:20 Claude read round 2 (next to its task, one row, exports keep the place: D-077 to D-079) and ran round 3: FEAT-012-discover-3.html
+- 2026-12-07 20:12 Claude read round 3 (a ↺ per moved row, it follows the task it was dropped under: D-091, D-092); you picked Propose the plan: FEAT-012-plan.html
