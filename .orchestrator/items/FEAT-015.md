@@ -5,6 +5,7 @@ title: Hide phases on project charts
 status: inbox
 source: you
 created: 2026-12-07
+round: FEAT-015-discover.html
 suggest_area: charts
 suggest_priority: low
 suggest_type: feature
@@ -16,3 +17,4 @@ suggest_why: Hiding on a project's charts (charts area: gantt.js, views/charts.j
 ## History
 - 2026-12-07 17:10 created by you (quick-add)
 - 2026-12-07 17:21 Claude suggested triage: charts, low, possible duplicate of TASK-007
+- 2026-12-07 17:48 Claude ran a discovery round: FEAT-015-discover.html (does TASK-007 cover it; saved hides, bar-only hide, All projects)

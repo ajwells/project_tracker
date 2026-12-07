@@ -5,6 +5,7 @@ title: show dependencies, critical paths, and critical phase paths on all projec
 status: inbox
 source: you
 created: 2026-12-07
+round: FEAT-014-discover.html
 suggest_area: charts
 suggest_priority: medium
 suggest_type: feature
@@ -15,3 +16,4 @@ suggest_why: All projects Gantt (charts area: portfolioRows in chart/gantt.js, v
 ## History
 - 2026-12-07 17:09 created by you (quick-add)
 - 2026-12-07 17:18 Claude suggested triage: charts, medium
+- 2026-12-07 17:44 Claude ran a discovery round: FEAT-014-discover.html (which arrows, what critical means across projects, phase paths, Key items)
