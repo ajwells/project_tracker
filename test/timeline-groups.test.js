@@ -122,3 +122,38 @@ test('the All projects Timeline: each project, then its phases in task-list orde
   const y = barTops(out);
   assert.ok(y.get('survey') < y.get('qa'), 'the second project starts after the first, earlier dates or not');
 });
+
+// BUG-016: a bar may start right where the bar before it on a line ends, when that bar's
+// label is inside it; a label drawn beside a bar still keeps its room.
+const pair = (a, b) => stateOf({ id: 'p', name: 'Plan', calendar: { workWeekends: true }, tasks: [task('a', { name: 'A', ...a }), task('b', { name: 'B', ...b })] });
+const JAN_MAR = { start: '2027-01-01', end: '2027-03-31' };
+const YEAR = { start: '2027-01-01', end: '2027-12-31' };
+const barRects = (out) => new Map(out.primitives.filter((p) => p.t === 'rect' && p.task && p.name === p.task.toUpperCase()).map((p) => [p.task, p]));
+const packed = (state, window) => layout(projectGroups(state.projects[0], 'all', color, state), { window });
+
+test('back-to-back tasks share a line, drawn with a gap between them', () => {
+  // Long enough for the labels to fit inside: 3 days at Jan–Mar (13 px a day), 10 at Jan–Dec (3 px).
+  const state = pair({ start: '2027-01-04', duration: 3 }, { start: '2027-01-07', duration: 3 });
+  const year = pair({ start: '2027-01-04', duration: 10 }, { start: '2027-01-14', duration: 10 });
+  for (const [s, window] of [[state, JAN_MAR], [year, YEAR]]) {
+    const y = barTops(packed(s, window));
+    assert.equal(y.get('a'), y.get('b'), `one line on ${window.start} – ${window.end}`);
+  }
+  const bars = barRects(packed(state, JAN_MAR));
+  const gap = bars.get('b').x - (bars.get('a').x + bars.get('a').w);
+  assert.ok(gap >= 1.5 && gap <= 2.5, `a 2 px gap between touching bars, got ${gap}`);
+});
+
+test('a one-day gap on a year-long range shares a line', () => {
+  const state = pair({ start: '2027-01-04', duration: 10 }, { start: '2027-01-15', duration: 10 });
+  const y = barTops(packed(state, YEAR));
+  assert.equal(y.get('a'), y.get('b'));
+});
+
+test('a short bar with its label beside it still pushes the next bar down', () => {
+  const state = pair({ start: '2027-01-04', duration: 2 }, { start: '2027-01-06', duration: 10 });
+  const out = packed(state, YEAR);
+  assert.ok(out.primitives.some((p) => p.t === 'text' && p.task === 'a' && p.s.startsWith('A · ')), 'A\'s label is beside its bar');
+  const y = barTops(out);
+  assert.ok(y.get('a') < y.get('b'));
+});

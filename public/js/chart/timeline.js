@@ -143,12 +143,17 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
   const badges = []; // over the bars and their labels
   const barsTop = y;
   // Draws a bar in the first of `lanes` (row ends, from `top` down) with room for it.
+  // BUG-016: each lane keeps where its last bar ends (`end`) and how far that bar's label
+  // reaches (`reach`). A bar may start right where the bar before it ends, but a label drawn
+  // beside a bar, on either side, still keeps 8 px clear.
   const drawBar = (bar, lanes, top) => {
     // A bar reaching past the band's ends is cut there; its label keeps the real dates.
     const cutLeft = toN(bar.start) < startN;
     const cutRight = toN(bar.end) > endN;
     const x = X(Math.max(toN(bar.start), startN));
     const w = Math.max(6, X(Math.min(toN(bar.end), endN) + 1) - x);
+    // Drawn 2 px short at its right end, so bars that touch on a line don't read as one.
+    const dw = w - 2 >= 6 ? w - 2 : w;
     const dates = bar.start === bar.end ? fmtDate(bar.start) : `${fmtDate(bar.start)} – ${fmtDate(bar.end)}`;
     const full = `${cutLeft ? '‹ ' : ''}${bar.label} · ${dates}${cutRight ? ' ›' : ''}`;
     // A conflict mark sits inside the bar's left end, or just left of a bar too short for it.
@@ -173,21 +178,22 @@ export function layoutTimeline({ groups, pal, text, width, today, title, subtitl
       }
     }
     const leftEdge = (bar.leftLabel ? x - 6 - text.width(bar.leftLabel, 12) : x) - markOutside;
-    let lane = lanes.findIndex((end) => leftEdge >= end + 8);
+    const ownGap = leftEdge < x ? 8 : 0;
+    let lane = lanes.findIndex((l) => leftEdge >= (l.reach > l.end ? l.reach + 8 : l.end + ownGap));
     if (lane === -1) {
       lane = lanes.length;
-      lanes.push(0);
+      lanes.push(null);
     }
-    lanes[lane] = reach;
+    lanes[lane] = { end: x + Math.max(w, dw + 2), reach };
     const barY = top + lane * (BAR_H + LANE_GAP);
-    prims.below.push({ t: 'rect', x, y: barY, w, h: BAR_H, r: 5, fill: bar.color, tip: bar.tip, task: bar.task, name: bar.label });
-    if (selectedTask && bar.task === selectedTask) prims.below.push({ t: 'rect', x: x - 3, y: barY - 3, w: w + 6, h: BAR_H + 6, r: 7, stroke: pal.selected, strokeWidth: 2, tip: bar.tip, task: bar.task, selected: 'ring' });
+    prims.below.push({ t: 'rect', x, y: barY, w: dw, h: BAR_H, r: 5, fill: bar.color, tip: bar.tip, task: bar.task, name: bar.label });
+    if (selectedTask && bar.task === selectedTask) prims.below.push({ t: 'rect', x: x - 3, y: barY - 3, w: dw + 6, h: BAR_H + 6, r: 7, stroke: pal.selected, strokeWidth: 2, tip: bar.tip, task: bar.task, selected: 'ring' });
     if (mark) badges.push(...conflictBadge(markInside ? x + 12 : x - 10, barY + BAR_H / 2, pal, { tip: bar.tip, task: bar.task }, 7));
     if (bar.progress > 0 && bar.progress < 100) {
-      prims.below.push({ t: 'rect', x: x + 4, y: barY + BAR_H - 6, w: Math.max(2, (w - 8) * bar.progress / 100), h: 3, r: 1.5, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, name: `Progress: ${bar.label}` });
+      prims.below.push({ t: 'rect', x: x + 4, y: barY + BAR_H - 6, w: Math.max(2, (dw - 8) * bar.progress / 100), h: 3, r: 1.5, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, name: `Progress: ${bar.label}` });
     }
     if (inside) {
-      prims.below.push({ t: 'text', x: x + 8 + pad, y: barY + BAR_H / 2 - 2, s: inside, size: 12, weight: 500, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, w: w - 10 - pad });
+      prims.below.push({ t: 'text', x: x + 8 + pad, y: barY + BAR_H / 2 - 2, s: inside, size: 12, weight: 500, fill: inkOn(bar.color), tip: bar.tip, task: bar.task, w: dw - 10 - pad });
     } else if (outside) {
       prims.below.push({ t: 'text', x: x + w + 6, y: barY + BAR_H / 2, s: outside, size: 12, fill: pal.ink, tip: bar.tip, task: bar.task });
     } else if (bar.leftLabel) {
