@@ -5,7 +5,7 @@ title: Quick link FS0 on Gantt chart
 status: inbox
 source: you
 created: 2026-12-07
-round: FEAT-013-discover.html
+round: FEAT-013-discover-2.html
 suggest_area: charts
 suggest_priority: medium
 suggest_type: feature
@@ -17,3 +17,4 @@ suggest_why: A faster way to make the most common link, finish-to-start with no 
 - 2026-12-07 17:07 created by you (quick-add)
 - 2026-12-07 17:15 Claude suggested triage: charts, medium
 - 2026-12-07 17:36 Claude ran a discovery round: FEAT-013-discover.html (the gesture, moves it causes, where it works)
+- 2026-12-07 18:50 Claude read round 1 (dot handle, preview before Apply, everywhere incl. phases and All projects: D-067, D-068, D-069) and ran round 2: FEAT-013-discover-2.html
