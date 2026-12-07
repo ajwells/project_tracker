@@ -415,6 +415,9 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
   // Drag a bar to move it, or its right edge to change the finish. Mouse only:
   // on touch screens a swipe has to scroll the chart.
   const EDGE = 8;
+  // A bar narrower than three edges has no resize edge, so the whole of it moves it
+  // (BUG-015): short tasks when zoomed out would otherwise be resize-only.
+  const onResizeEdge = (info, x) => !info.milestone && info.right - info.left >= 3 * EDGE && info.right - x <= EDGE;
   const pointX = (event) => event.clientX - body.getBoundingClientRect().left + g.labelWidth;
   const barInfo = (target) => {
     const found = ctx.findTask(target.getAttribute('data-task'));
@@ -430,7 +433,7 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     const target = event.target.closest?.('[data-drag=true]');
     if (!target) return;
     const info = barInfo(target);
-    if (info) target.style.cursor = !info.milestone && info.right - pointX(event) <= EDGE ? 'ew-resize' : 'grab';
+    if (info) target.style.cursor = onResizeEdge(info, pointX(event)) ? 'ew-resize' : 'grab';
   });
 
   body.addEventListener('pointerdown', (event) => {
@@ -442,7 +445,7 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     event.preventDefault();
     const startX = pointX(event);
     // A milestone only moves: it has no finish of its own to drag.
-    const resize = !info.milestone && info.right - startX <= EDGE;
+    const resize = onResizeEdge(info, startX);
     const barBox = target.getBBox();
     const c = info.task.computed;
     // A milestone lasting several days (FEAT-010) moves as a whole, with a bar-shaped ghost.
