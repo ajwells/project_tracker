@@ -2,7 +2,7 @@
 id: TASK-002
 type: task
 title: Keep dist/project-tracker.html from falling behind the code
-status: done
+status: merging
 effort: S
 source: Claude
 created: 2026-12-03
@@ -11,7 +11,6 @@ suggest_priority: medium
 suggest_type: task
 suggest_why: Every client change can silently leave the committed file stale. Session of 2026-11-30.
 approved: Proposed fix · 2026-12-06 14:05
-rank: 1
 branch: item/TASK-002-keep-dist-project-tracker-html
 worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\TASK-002
 ---
@@ -53,3 +52,4 @@ worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\TASK-002
 - 2026-12-03 18:54 you kept it for later (a possible future task)
 - 2026-12-06 14:05 Claude proposed a fix: a test comparing a fresh build to dist/ (dist is stale now, since BUG-014)
 - 2026-12-06 14:41 you approved Claude's fix (Proposed fix · 2026-12-06 14:05)
+- 2026-12-06 18:18 you pressed Merge & done; waiting for Claude to merge
