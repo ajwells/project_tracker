@@ -1,0 +1,24 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q1": [
+      "hover"
+    ]
+  },
+  "next": "plan",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {
+    "q2": {
+      "0": "a"
+    }
+  },
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {},
+  "picked": true
+}
