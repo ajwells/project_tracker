@@ -2,7 +2,7 @@
 id: TASK-002
 type: task
 title: Keep dist/project-tracker.html from falling behind the code
-status: merging
+status: verified
 effort: S
 source: Claude
 created: 2026-12-03
@@ -53,3 +53,4 @@ worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\TASK-002
 - 2026-12-06 14:05 Claude proposed a fix: a test comparing a fresh build to dist/ (dist is stale now, since BUG-014)
 - 2026-12-06 14:41 you approved Claude's fix (Proposed fix · 2026-12-06 14:05)
 - 2026-12-06 18:18 you pressed Merge & done; waiting for Claude to merge
+- 2026-12-06 18:22 Merged into master (27a3bd4); worktree and branch removed. Re-checked out master's public/ with LF so the new test passes (341/341)
