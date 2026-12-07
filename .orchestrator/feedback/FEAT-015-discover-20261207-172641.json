@@ -1,0 +1,24 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {
+    "q3": "all subtasks get hidden as well like the gantt works now"
+  },
+  "chips": {
+    "q1": [
+      "Hide phases on the All projects chart too"
+    ],
+    "q2": [
+      "browser"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}
