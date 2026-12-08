@@ -115,3 +115,9 @@ Two parts, one of which you already have:
 - **Hiding from Key items** is new too: it changes D-099, which put the eye in All tasks only.
 
 Both fit one item: press **Make it an item** on your message (or quick-add it), and I'll triage it. Some points to settle in its plan: should a project's eye on the chart set the same saved "Hide from All projects" flag (seen by everyone, in every tab) or only hide it in this browser, like task hides; and which rows in Key items get the eye.
+
+## you · 2026-12-08 17:55
+make an item
+
+## Claude · 2026-12-08 17:55
+I can't add items from Ask Claude myself; the item has to come from you. Under your 17:53 message ("they should be hidable from the key items page too…") there's a small **Make it an item** button: it copies that message into the Tracker's quick-add box. Press Add there, and I'll triage it straight away, with the two points from my last reply (saved flag or this browser only, and which Key items rows get the eye).
