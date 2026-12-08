@@ -9,7 +9,6 @@ rank: 3
 source: plan:FEAT-014
 created: 2026-12-08
 seed: plan:FEAT-014:Links on All projects: a Links choice on the All projects toolbar (None, Between projects, All), Detail only chooses rows; arrows drawn for the links chosen in All tasks and Key items; exports follow; kept in this browser; browser tests for each choice and an export; dist rebuilt
-queued: after FEAT-012
 ---
 ## What it is
 Links on All projects: a Links choice on the All projects toolbar (None, Between projects, All), Detail only chooses rows; arrows drawn for the links chosen in All tasks and Key items; exports follow; kept in this browser; browser tests for each choice and an export; dist rebuilt
