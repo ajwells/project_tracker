@@ -2,12 +2,11 @@
 id: FEAT-012
 type: feature
 title: linked tasks dependencies location in Gantt need to be changable (reorder tasks in gantt chart)
-status: done
+status: merging
 source: you
 created: 2026-12-07
 round: FEAT-012-plan.html
 area: charts
-rank: 1
 branch: item/FEAT-012-linked-tasks-dependencies-loca
 worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\FEAT-012
 ---
@@ -53,3 +52,4 @@ From round FEAT-012-plan:
 - 2026-12-08 07:55 you pressed Start
 - 2026-12-08 07:56 Claude started the build in worktree FEAT-012
 - 2026-12-08 08:04 Claude finished the build (e108d89): done, waiting for your review
+- 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge

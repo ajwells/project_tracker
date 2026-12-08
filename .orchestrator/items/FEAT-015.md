@@ -2,12 +2,11 @@
 id: FEAT-015
 type: feature
 title: Hide phases on project charts
-status: done
+status: merging
 source: you
 created: 2026-12-07
 round: FEAT-015-plan.html
 area: charts
-rank: 6
 branch: item/FEAT-015-hide-phases-on-project-charts
 worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\FEAT-015
 ---
@@ -51,3 +50,4 @@ From round FEAT-015-plan:
 - 2026-12-08 07:57 you pressed Start (queued after FEAT-012)
 - 2026-12-08 08:16 Claude started it on item/FEAT-015-hide-phases-on-project-charts (worktree, from master)
 - 2026-12-08 08:21 Claude finished it on item/FEAT-015-hide-phases-on-project-charts (229672a): done, waiting for your review
+- 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
