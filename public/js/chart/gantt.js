@@ -17,11 +17,14 @@ const INDENT = 14;
  * pointPaths (on screen, All projects): draws each row's and link's `pointPhase` as an outline
  * tagged with its project (`pathsOf`), hidden until that project's name row is pointed at.
  * A project row's `paths` ({ kept }) gets the "paths" mark that keeps them on (D-086).
+ * What drives a target (TASK-011): rows on its path come `critical`, drawn red, and
+ * `drivesLabel` names that red in the legend ("Drives Go-live"). A row's `spare`
+ * ({ days, unit }) puts "5d spare" beside its bar; a `faded` row can't move the target.
  */
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
   showCritical = true, showPhases = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
-  holidays = [], showLags = true, note = null, window: picked = null, showWhere = false, pointPaths = false,
+  holidays = [], showLags = true, note = null, window: picked = null, showWhere = false, pointPaths = false, drivesLabel = null,
 }) {
   // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
   // task can shrink the chart; its own bar is then cut at the edge.
@@ -184,7 +187,7 @@ export function layoutGantt({
     const nameMax = nameRight - x - (eye || back ? 22 : 0) - (mark ? mark.w + 6 : 0);
     regions.labels.push({
       t: 'text', x, y: cy, s: text.truncate(row.label, nameMax, 12.5, heavy ? 600 : 400), size: 12.5,
-      weight: heavy ? 600 : 400, fill: row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
+      weight: heavy ? 600 : 400, fill: row.faded ? mix(pal.ink, pal.surface, 0.55) : row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
       task: row.task, w: nameMax, name: row.label,
     });
     if (showPoc && row.poc) {
@@ -243,6 +246,16 @@ export function layoutGantt({
     const base = { tip: row.tip, task: row.task };
     const isSelected = selectedTask && row.task === selectedTask;
     const pointColor = pointPaths && row.pointPhase && !isCritical ? phaseColor(pal, row.pointPhase) : null;
+    // A task that can't move the target is drawn faded (D-097), in every export too.
+    const faded = (color, amount = 0.6) => (row.faded ? mix(color, pal.surface, amount) : color);
+    // "5d spare" just past the bar, or past a milestone's date (D-106).
+    const spareText = row.spare ? `${shortDuration(row.spare.days, row.spare.unit)} spare` : '';
+    const addSpare = (left, cy, geo) => {
+      const s = text.truncate(spareText, totalW - left - 2, 10.5, 600);
+      if (!s) return;
+      regions.body.push({ t: 'text', x: left, y: cy, s, size: 10.5, weight: 600, fill: pal.spare, tip: row.tip, task: row.task, name: `Spare: ${row.label}` });
+      geo.clearRight = left + text.width(s, 10.5, 600);
+    };
     if (pointColor && row.kind === 'milestone') {
       pointed.push({ t: 'diamond', cx: X(toN(row.end)) + ppd / 2, cy: barY + barH / 2, r: 7, fill: 'none', stroke: pointColor, strokeWidth: 2, paths: row.pathsOf });
     } else if (pointColor) {
@@ -270,7 +283,7 @@ export function layoutGantt({
       }
       const geo = { left: sx - 7, right: cx + 7, cy };
       geometry.set(row.key, geo);
-      const fill = row.progress >= 100 ? pal.ink2 : row.color;
+      const fill = faded(row.progress >= 100 ? pal.ink2 : row.color);
       const stroke = { stroke: pathColor ?? pal.surface, strokeWidth: pathColor ? 2 : 1 };
       if (ranged) {
         regions.body.push(
@@ -293,11 +306,15 @@ export function layoutGantt({
         regions.body.push({ t: 'text', x: whereX, y: cy, s: where, size: 10.5, fill: row.color, name: `Where: ${row.where}` });
         geo.clearRight = whereX + text.width(where, 10.5);
       }
+      if (spareText) addSpare((geo.clearRight ?? cx + 12) + 8, cy, geo);
       return;
     }
-    geometry.set(row.key, { left: x, right: x + w, cy: barY + barH / 2 });
+    const geo = { left: x, right: x + w, cy: barY + barH / 2 };
+    geometry.set(row.key, geo);
+    // Clear of an arrow leaving the bar's end, which turns 7px past it.
+    if (spareText) addSpare(x + w + 11, geo.cy, geo);
     if (row.kind === 'summary') {
-      regions.body.push({ t: 'rect', x, y: barY + 3, w, h: 9, r: 2, fill: pal.summary, ...base, name: `Summary: ${row.label}` });
+      regions.body.push({ t: 'rect', x, y: barY + 3, w, h: 9, r: 2, fill: faded(pal.summary), ...base, name: `Summary: ${row.label}` });
       return;
     }
     if (row.kind === 'project') {
@@ -306,18 +323,18 @@ export function layoutGantt({
       return;
     }
     if (row.kind === 'external') {
-      regions.body.push({ t: 'rect', x, y: barY, w, h: barH, r: 4, fill: mix(row.color, pal.surface, 0.86), stroke: row.color, strokeWidth: 1.2, dash: '4 3', ...base, name: `External: ${row.label}` });
+      regions.body.push({ t: 'rect', x, y: barY, w, h: barH, r: 4, fill: mix(row.color, pal.surface, row.faded ? 0.94 : 0.86), stroke: isCritical ? pal.critical : faded(row.color), strokeWidth: isCritical ? 1.6 : 1.2, dash: '4 3', ...base, name: `External: ${row.label}` });
       return;
     }
     regions.body.push({
-      t: 'rect', x, y: barY, w, h: barH, r: 4, fill: mix(row.color, pal.surface, 0.68),
+      t: 'rect', x, y: barY, w, h: barH, r: 4, fill: mix(row.color, pal.surface, row.faded ? 0.88 : 0.68),
       stroke: pathColor ?? undefined, strokeWidth: pathColor ? 1.5 : undefined,
       ...base, drag: row.drag, name: row.label,
     });
     if (row.progress > 0) {
       regions.body.push({
         t: 'rect', x, y: barY, w: Math.max(4, w * row.progress / 100), h: barH, r: 4,
-        fill: row.color, stroke: pathColor ?? undefined, strokeWidth: pathColor ? 1.5 : undefined,
+        fill: faded(row.color), stroke: pathColor ?? undefined, strokeWidth: pathColor ? 1.5 : undefined,
         ...base, drag: row.drag, name: `Progress: ${row.label}`,
       });
     }
@@ -409,7 +426,17 @@ export function layoutGantt({
     if (showCritical) {
       regions.foot.push({ t: 'rect', x, y: y - 4, w: 18, h: 8, r: 2, fill: pal.surface, stroke: pal.critical, strokeWidth: 1.5 });
       x += 23;
-      addText('Critical path');
+      addText(drivesLabel ?? 'Critical path');
+    }
+    if (rows.some((r) => r.spare)) {
+      regions.foot.push({ t: 'text', x, y, s: 'Nd spare', size: 10.5, weight: 600, fill: pal.spare });
+      x += text.width('Nd spare', 10.5, 600) + 5;
+      addText('could move it later');
+    }
+    if (rows.some((r) => r.faded)) {
+      regions.foot.push({ t: 'rect', x, y: y - 4, w: 18, h: 8, r: 2, fill: mix(sample, pal.surface, 0.88) });
+      x += 23;
+      addText("Faded: can't move it");
     }
     if (showPhases) {
       for (const phase of phasesIn(rows)) {
@@ -732,13 +759,46 @@ function phaseFor(task, phases) {
   return c.drivesPhase && !c.critical ? phases.get(c.drivesPhase) ?? null : null;
 }
 
+// What drives a target (TASK-011): `drives` is { target, spare } from the scheduler. A task
+// with no spare days drives the target's finish and is drawn red with it; one with some
+// gets "5d spare" (D-106); one that can't move it at all is faded (D-097). Tooltips say
+// which, and how to pick another target (D-095).
+const isPoint = (task) => !!task.milestone && !((task.duration | 0) > 1);
+export const drivesPath = (drives, id) => !!drives && (id === drives.target || (drives.spare.has(id) && drives.spare.get(id) <= 0));
+function withDrives(row, task, drives, targetName) {
+  if (!drives) return row;
+  const c = task.computed;
+  const unit = task.durationUnit === 'calendar' && !isPoint(task) ? 'calendar' : 'working';
+  const dayName = unit === 'calendar' ? 'calendar day' : 'day';
+  const days = drives.spare.get(task.id);
+  const more = '\nShift-click to show what drives this instead';
+  if (task.id === drives.target) return { ...row, critical: !c.isSummary, target: true, tip: `${row.tip}\nThe target: what drives its finish is in red` };
+  if (days === undefined) return { ...row, critical: false, faded: true, phase: null, pointPhase: null, tip: `${row.tip}\nCan't move ${targetName}'s finish${more}` };
+  if (days <= 0) return { ...row, critical: !c.isSummary, tip: `${row.tip}\nDrives ${targetName}'s finish${more}` };
+  return {
+    ...row,
+    critical: false,
+    ...(c.isSummary ? {} : { spare: { days, unit } }),
+    tip: `${row.tip}\n${plural(days, dayName)} spare before it moves ${targetName}'s finish${more}`,
+  };
+}
+const targetNameIn = (state, drives) => {
+  for (const p of state.projects) {
+    const t = p.tasks.find((x) => x.id === drives?.target);
+    if (t) return t.name;
+  }
+  return '';
+};
+
 // Other projects' tasks on a project's own chart (FEAT-012) sit right next to the task
 // they link with: above the first task that waits on one, or below the first task one
 // waits on (D-077, D-078). `places` are the rows dragged somewhere else in this browser,
 // in order, as { id, after }: right below task `after`, or first on the chart for ''.
 // A place whose task isn't shown (deleted, hidden or folded away) is skipped, and the
-// row goes back to its own place (D-092).
-export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set(), places = []) {
+// row goes back to its own place (D-092). With `drives`, the chart shows what drives a
+// target (TASK-011, D-098), through its own tasks and the linked rows on it (D-105).
+export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set(), places = [], drives = null) {
+  const targetName = targetNameIn(state, drives);
   const hiddenAll = hiddenIn(project, hidden);
   const phases = new Map(project.tasks.filter((t) => !t.parentId && t.computed.isSummary)
     .map((t, slot) => [t.id, { id: t.id, name: t.name, slot }]));
@@ -747,13 +807,13 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
   const rows = visible.map((task) => {
     const fit = visibleSpan(task, project, hiddenAll);
     const phase = phaseFor(task, phases);
-    return taskRow(task, project, colorFn, state, {
+    return withDrives(taskRow(task, project, colorFn, state, {
       ...(phase ? { phase, tip: `${tipFor(task, state)}\nDrives ${phase.name}'s finish` } : {}),
       collapsible: task.computed.isSummary,
       collapsed: collapsed.has(task.id),
       hideable: true,
       ...(fit !== undefined ? { fit } : {}),
-    });
+    }), task, drives, targetName);
   });
 
   const taskIndex = new Map();
@@ -779,7 +839,7 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
     anchor(task.id, ownId, side);
     if (externals.has(task.id)) return;
     const owner = projectOf.get(task.id);
-    externals.set(task.id, {
+    externals.set(task.id, withDrives({
       ...taskRow(task, owner, colorFn, state),
       kind: 'external',
       external: true,
@@ -787,9 +847,10 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
       depth: 0,
       drag: false,
       baseline: null,
+      critical: false, // drawn red only on the path to a target
       label: `${owner.name} › ${task.name}`,
       tip: `${direction}\n${tipFor(task, state, owner.name)}`,
-    });
+    }, task, drives, targetName));
   };
 
   for (const task of project.tasks) {
@@ -802,7 +863,8 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
       if (cross || shown.has(pred.id)) {
         const phase = !cross && phaseFor(pred, phases);
         const samePhase = phase && phaseFor(task, phases)?.id === phase.id ? phase : null;
-        links.push({ from: pred.id, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: pred.computed.critical && task.computed.critical, phase: samePhase, conflict: brokenLink(task, pred.id) });
+        const critical = drives ? drivesPath(drives, pred.id) && drivesPath(drives, task.id) : pred.computed.critical && task.computed.critical;
+        links.push({ from: pred.id, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical, phase: samePhase, conflict: brokenLink(task, pred.id) });
       }
     }
   }
@@ -812,7 +874,8 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
       for (const dep of task.deps) {
         if (!shown.has(dep.taskId)) continue;
         addExternal(task, 'Depends on this project', dep.taskId, 'below');
-        links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross: true, critical: false, conflict: brokenLink(task, dep.taskId) });
+        const critical = drivesPath(drives, dep.taskId) && drivesPath(drives, task.id);
+        links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross: true, critical, conflict: brokenLink(task, dep.taskId) });
       }
     }
   }
@@ -866,17 +929,21 @@ export function whereIn(project, task) {
 // (FEAT-014, D-070): 'none', 'cross' (between projects) or 'all'. Hidden tasks (FEAT-015) leave
 // with everything under them, in both details; a project's own bar keeps its real dates (D-088).
 // All tasks has the eye, as on a project's chart (D-099).
-// path is the Critical path control (D-085): 'off' or 'each', every project's own path.
+// path is the Critical path control (D-085): 'off', 'each', every project's own path, or
+// 'portfolio', what drives a target (TASK-011): `drives` from the scheduler, or null
+// while no target is picked. The path to it joins Key items, with the target itself.
 // keptPaths: projects whose phase paths stay on (D-086). Other projects' phase paths come
 // as `pointPhase`, drawn only while their name row is pointed at (layoutGantt's pointPaths).
 // While a path is on, its tasks join Key items (D-073), and its arrows are drawn unless
 // Links is None.
 export function portfolioRows(state, colorFn, {
   detail = 'key', links: linkChoice = 'cross', path = 'off', keptPaths = new Set(), collapsed = new Set(), projects = state.projects,
-  hidden = new Set(),
+  hidden = new Set(), drives: driving = null,
 } = {}) {
   const rows = [];
   const links = [];
+  const drives = path === 'portfolio' ? driving : null;
+  const targetName = targetNameIn(state, drives);
   const crossIds = new Set(state.crossLinks.flatMap((l) => [l.fromTaskId, l.toTaskId]));
   const shown = new Set();
   const each = path === 'each';
@@ -911,7 +978,8 @@ export function portfolioRows(state, colorFn, {
       const phase = phaseFor(task, phases);
       const keep = detail === 'all'
         ? true
-        : !c.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline || (each && c.critical) || (kept && !!phase));
+        : (!c.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline || (each && c.critical) || (kept && !!phase) || drivesPath(drives, task.id)))
+          || task.id === drives?.target;
       if (!keep) continue;
       shown.add(task.id);
       const fit = visibleSpan(task, project, hiddenAll);
@@ -920,9 +988,9 @@ export function portfolioRows(state, colorFn, {
         ? { phase, tip: `${tip}
 Drives ${phase.name}'s finish` }
         : { pointPhase: phase, pathsOf: project.id };
-      const row = taskRow(task, project, colorFn, state, {
+      const row = withDrives(taskRow(task, project, colorFn, state, {
         wbs: '', depth: 1, drag: false, baseline: null, tip, hideable: detail === 'all', ...(fit !== undefined ? { fit } : {}), ...marks,
-      });
+      }), task, drives, targetName);
       rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }
   }
@@ -935,7 +1003,9 @@ Drives ${phase.name}'s finish` }
         if (!shown.has(dep.taskId)) continue;
         const pred = project.tasks.find((t) => t.id === dep.taskId);
         const cross = !pred;
-        const critical = each && !cross && pred.computed.critical && task.computed.critical;
+        const critical = drives
+          ? drivesPath(drives, dep.taskId) && drivesPath(drives, task.id)
+          : each && !cross && pred.computed.critical && task.computed.critical;
         const phase = !cross && phaseFor(pred, phases);
         const samePhase = phase && phaseFor(task, phases)?.id === phase.id ? phase : null;
         const link = { from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical, conflict: brokenLink(task, dep.taskId) };

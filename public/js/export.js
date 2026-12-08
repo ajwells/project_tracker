@@ -29,6 +29,7 @@ function ganttLayout(spec, options, rows = spec.build(exportColor).rows, links =
     showPoc: options.poc,
     showWbs: true,
     showCritical: spec.showCritical,
+    drivesLabel: spec.drivesLabel,
     showPhases: spec.showPhases,
     showBaseline: spec.showBaseline,
     showConflicts: spec.showConflicts,

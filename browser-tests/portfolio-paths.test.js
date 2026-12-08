@@ -2,7 +2,7 @@
 // path control (Off · Each project · Whole portfolio). Each project draws every project's
 // own path, and its tasks join Key items. Pointing at a project's name row shows its phase
 // paths; its "paths" mark keeps them on, and exports show the kept ones. Whole portfolio
-// (what drives a target) comes with TASK-011, so it can't be picked yet.
+// (what drives a target, TASK-011) is tested in portfolio-drives.test.js.
 
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -96,12 +96,11 @@ describe('Critical paths on All projects', { concurrency: CONCURRENCY }, () => {
     assert.deepEqual(problems, []);
   });
 
-  scenario('Off is the default: no red, Key items as before, Whole portfolio not yet pickable', async (page) => {
+  scenario('Off is the default: no red, Key items as before', async (page) => {
     assert.equal(await pressed(page), 'Off');
     assert.deepEqual(await listed(page), []);
     assert.ok(!(await legend(page)).includes('Critical path'));
-    const whole = await page.$eval('.path-choice [data-path=portfolio]', (el) => ({ text: el.textContent, disabled: el.disabled }));
-    assert.deepEqual(whole, { text: 'Whole portfolio', disabled: true });
+    assert.equal(await page.$eval('.path-choice [data-path=portfolio]', (el) => el.textContent), 'Whole portfolio');
     await chooseDetail(page, 'All tasks');
     await soon(async () => assert.ok((await listed(page)).includes('order')));
     assert.ok(!Object.values(await strokes(page)).some(isRed));
