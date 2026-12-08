@@ -179,11 +179,14 @@ function latestFinish(dep, pred, succ, succLate, cal, firm, predEnd, asIs) {
 
 /**
  * Computes the schedule for all projects.
- * Returns { tasks: Map<id, computed>, projects: Map<id, rollup>, crossLinks, cycle }.
+ * Returns { tasks: Map<id, computed>, projects: Map<id, rollup>, crossLinks, cycle, drives }.
+ * With `target` (a task or summary id), `drives` is { target, finish, spare }: each task's
+ * spare days before it would move the target's finish, in its own day unit, for the tasks
+ * that could (`within`, a Set of task ids, limits which are measured). Others are left out.
  * `cycle` is a non-empty array of task ids when the dependency graph has a loop,
  * in which case nothing else is populated.
  */
-export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
+export function computeSchedule(projects, todayIso, { firmLeads = true, target = null, within = null } = {}) {
   const today = toDayNumber(todayIso);
   const isFirm = (dep) => firmLeads && isFirmLead(dep);
   const byId = new Map();
@@ -252,6 +255,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       tasks: new Map(),
       projects: new Map(),
       crossLinks: [],
+      drives: null,
     };
   }
 
@@ -622,6 +626,71 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     for (const [leaf, value] of own) phaseLate.set(leaf, value);
   }
 
+  // What drives a target's finish (FEAT-014, TASK-011): the same pass as a phase's path,
+  // run to the target's finish over the tasks that feed it, in any project. With
+  // `within`, only those tasks are measured (a project's own chart: its tasks and the
+  // other projects' rows on it, D-105).
+  const drives = target && byId.has(target) ? spareTo(target, within) : null;
+  function spareTo(targetId, inside) {
+    const allowed = (leaf) => {
+      if (!inside) return true;
+      for (let t = leaf, seen = 0; t && seen <= byId.size; t = parentOf(t), seen++) if (inside.has(t)) return true;
+      return false;
+    };
+    const ends = new Set(leavesOf(targetId));
+    const finish = Math.max(...[...ends].map((l) => dates.get(l).end));
+    // Every leaf that pushes one of the target's, directly or through other tasks.
+    const pushedBy = new Map();
+    for (const [from, tos] of pushes) {
+      for (const to of tos) {
+        if (!pushedBy.has(to)) pushedBy.set(to, []);
+        pushedBy.get(to).push(from);
+      }
+    }
+    const feeds = new Set(ends);
+    const stack = [...ends];
+    while (stack.length) {
+      for (const from of pushedBy.get(stack.pop()) ?? []) {
+        if (feeds.has(from) || !allowed(from)) continue;
+        feeds.add(from);
+        stack.push(from);
+      }
+    }
+    // A task whose slip can't reach the target through a link that counts (one into a
+    // completed task, or one a summary's other subtask holds for good) is never limited.
+    // Such a task starts at a far-off finish and keeps one worked out from it, so the pass
+    // is run from two far-off finishes: whatever changes with them can't move the target.
+    let highest = finish;
+    let room = 60;
+    for (const leaf of feeds) {
+      const d = dates.get(leaf);
+      highest = Math.max(highest, d.end);
+      room += 3 * (d.end - d.start + 1) + 6 * Math.max(0, ...effectiveDeps.get(leaf).map((dep) => Math.abs(dep.lag | 0)));
+    }
+    const pass = (far) => {
+      const late = new Map([...feeds].map((leaf) => [leaf, ends.has(leaf) ? dates.get(leaf).shape.clock.prev(finish) : far]));
+      settle(late);
+      return late;
+    };
+    const near = pass(highest + room);
+    const further = pass(highest + 2 * room);
+    const spare = new Map();
+    for (const leaf of feeds) {
+      const d = dates.get(leaf);
+      if (byId.get(leaf).task.status === 'complete' || near.get(leaf) !== further.get(leaf)) continue;
+      const lateFinish = near.get(leaf);
+      const { clock } = d.shape;
+      spare.set(leaf, lateFinish >= d.end ? clock.count(d.end, lateFinish) - 1 : -(clock.count(lateFinish, d.end) - 1));
+    }
+    // A summary: the least spare among its subtasks that could move the target.
+    for (const id of byId.keys()) {
+      if (!isSummary(id)) continue;
+      const values = leavesOf(id).filter((l) => spare.has(l)).map((l) => spare.get(l));
+      if (values.length) spare.set(id, Math.min(...values));
+    }
+    return { target: targetId, finish: toIso(finish), spare };
+  }
+
   // Working days can't measure a task that runs through days off, so a calendar duration
   // or lag means a link's buffer is in calendar days.
   const bufferClock = (dep, id) => {
@@ -784,7 +853,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     }
   }
 
-  return { tasks: computed, projects: rollups, crossLinks, cycle: null };
+  return { tasks: computed, projects: rollups, crossLinks, cycle: null, drives };
 }
 
 function healthOf({ status, start, end, conflicts }, today) {
