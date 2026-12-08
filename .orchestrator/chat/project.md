@@ -74,3 +74,11 @@ Here's how it works today, in the order the app works it out (all of it is in `p
 **Known gaps, both open:**
 - **BUG-001** (being fixed now): when a summary has an SS or SF link out of its start, another subtask is taken to hold that start, even when that subtask is itself pushed along by the slipping one. Those tasks show **more** float than they really have: a slip can look safe when it moves the finish. Rare (5 in 5,000 random plans), but it's the risky direction.
 - **BUG-002** (proposed fix on the item): in plans whose projects have different days off, float can come out a day or two **short**, so a task looks more urgent than it is.
+
+## you · 2026-12-08 07:58
+queued tasks should start after the task finished not after it merges
+
+## Claude · 2026-12-08 07:58
+Agreed, and that's how the queue runs: the next queued build starts as soon as the one before it is **done** (in review), not when you merge it. So FEAT-013 starts the moment FEAT-012 reaches review, then FEAT-015, TASK-009 and TASK-010, each when the one before reaches review. My earlier "starts after it" meant that.
+
+The one exception is TASK-011: its plan says to wait for BUG-017, because it draws the same float. There "after" means after BUG-017 is fixed and merged, since an unmerged fix wouldn't be in TASK-011's branch. I asked about that in TASK-011's chat.
