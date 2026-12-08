@@ -8,6 +8,7 @@ created: 2026-12-07
 round: FEAT-015-plan.html
 area: charts
 rank: 6
+queued: after FEAT-012
 ---
 
 ## What gets built
@@ -27,3 +28,4 @@ From round FEAT-015-plan:
 - 2026-12-07 17:46 Claude read round 2 (shared hides, real project dates, Gantt/Timeline/exports, kept after reload: D-087 to D-090) and ran round 3: FEAT-015-discover-3.html
 - 2026-12-07 22:01 Claude read round 3 (the same eye in All tasks, one "N hidden" in the toolbar: D-099, D-100); you picked Propose the plan: FEAT-015-plan.html
 - 2026-12-08 07:57 planned through round FEAT-015-plan (you approved the plan): area charts, 6 build line(s) as its checklist
+- 2026-12-08 07:57 you pressed Start (queued after FEAT-012)
