@@ -171,9 +171,12 @@ export function layoutGantt({
       x += 10;
     }
     const eye = row.hideable && !row.exporting;
+    // A linked row dragged somewhere else has a ↺ in the same spot, to put it back (D-091).
+    const back = row.moved && !row.exporting;
     const nameRight = labelWidth - (showPoc ? pocW + 12 : 8);
     if (eye) regions.labels.push(...eyeButton(nameRight - 18, cy, row, pal));
-    const nameMax = nameRight - x - (eye ? 22 : 0);
+    if (back) regions.labels.push(...backButton(nameRight - 18, cy, row, pal));
+    const nameMax = nameRight - x - (eye || back ? 22 : 0);
     regions.labels.push({
       t: 'text', x, y: cy, s: text.truncate(row.label, nameMax, 12.5, heavy ? 600 : 400), size: 12.5,
       weight: heavy ? 600 : 400, fill: row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
@@ -602,6 +605,15 @@ function eyeButton(x, cy, row, pal) {
   ];
 }
 
+// The ↺ beside a linked row that was dragged somewhere else, which puts it back by its
+// task. Drawn only on screen.
+function backButton(x, cy, row, pal) {
+  return [
+    { t: 'text', x: x + 7, y: cy, s: '↺', size: 14, weight: 600, fill: pal.selected, anchor: 'middle', name: `Put back ${row.label}` },
+    { t: 'rect', x: x - 3, y: cy - 9, w: 20, h: 18, fill: 'transparent', task: `unplace:${row.key}`, tip: 'Put it back by its task', name: `Put back ${row.label} (button)` },
+  ];
+}
+
 const childrenByParent = (project) => {
   const childrenOf = new Map();
   for (const task of project.tasks) {
@@ -678,7 +690,13 @@ function phaseFor(task, phases) {
   return c.drivesPhase && !c.critical ? phases.get(c.drivesPhase) ?? null : null;
 }
 
-export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set()) {
+// Other projects' tasks on a project's own chart (FEAT-012) sit right next to the task
+// they link with: above the first task that waits on one, or below the first task one
+// waits on (D-077, D-078). `places` are the rows dragged somewhere else in this browser,
+// in order, as { id, after }: right below task `after`, or first on the chart for ''.
+// A place whose task isn't shown (deleted, hidden or folded away) is skipped, and the
+// row goes back to its own place (D-092).
+export function projectRows(project, state, colorFn, collapsed = new Set(), hidden = new Set(), places = []) {
   const hiddenAll = hiddenIn(project, hidden);
   const phases = new Map(project.tasks.filter((t) => !t.parentId && t.computed.isSummary)
     .map((t, slot) => [t.id, { id: t.id, name: t.name, slot }]));
@@ -707,7 +725,16 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
 
   const links = [];
   const externals = new Map();
-  const addExternal = (task, direction) => {
+  // Where each other project's task sits by itself: the first of this project's rows it
+  // links with, and which side of it.
+  const position = new Map(visible.map((t, i) => [t.id, i]));
+  const anchors = new Map();
+  const anchor = (externalId, ownId, side) => {
+    const was = anchors.get(externalId);
+    if (!was || position.get(ownId) < position.get(was.taskId)) anchors.set(externalId, { taskId: ownId, side });
+  };
+  const addExternal = (task, direction, ownId, side) => {
+    anchor(task.id, ownId, side);
     if (externals.has(task.id)) return;
     const owner = projectOf.get(task.id);
     externals.set(task.id, {
@@ -729,7 +756,7 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
       const pred = taskIndex.get(dep.taskId);
       if (!pred) continue;
       const cross = projectOf.get(pred.id).id !== project.id;
-      if (cross) addExternal(pred, 'This project depends on it');
+      if (cross) addExternal(pred, 'This project depends on it', task.id, 'above');
       if (cross || shown.has(pred.id)) {
         const phase = !cross && phaseFor(pred, phases);
         const samePhase = phase && phaseFor(task, phases)?.id === phase.id ? phase : null;
@@ -742,12 +769,44 @@ export function projectRows(project, state, colorFn, collapsed = new Set(), hidd
     for (const task of other.tasks) {
       for (const dep of task.deps) {
         if (!shown.has(dep.taskId)) continue;
-        addExternal(task, 'Depends on this project');
+        addExternal(task, 'Depends on this project', dep.taskId, 'below');
         links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross: true, critical: false, conflict: brokenLink(task, dep.taskId) });
       }
     }
   }
-  return { rows: [...rows, ...externals.values()], links };
+  return { rows: placeLinkedRows(rows, externals, anchors, places, shown), links };
+}
+
+// Puts the other projects' rows among this project's own. Right after a task come the
+// rows dragged below it, then the rows that wait on it; the rows it waits on come right
+// before it. Dragged rows are marked `moved`, for the ↺ that puts them back. Each row's
+// `side` says which of this project's rows it goes with: the one after it ('above'), the
+// one before it ('below'), or none ('top', dragged to the very top).
+function placeLinkedRows(rows, externals, anchors, places, shown) {
+  const above = new Map();
+  const below = new Map();
+  const kept = new Map();
+  const add = (map, key, row) => {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(row);
+  };
+  const placed = new Set();
+  for (const { id, after } of places) {
+    const row = externals.get(id);
+    if (!row || placed.has(id) || (after !== '' && !shown.has(after))) continue;
+    placed.add(id);
+    add(kept, after, { ...row, moved: true, side: after === '' ? 'top' : 'below' });
+  }
+  for (const [id, row] of externals) {
+    if (placed.has(id)) continue;
+    const { taskId, side } = anchors.get(id);
+    add(side === 'above' ? above : below, taskId, { ...row, side });
+  }
+  const out = [...(kept.get('') ?? [])];
+  for (const row of rows) {
+    out.push(...(above.get(row.key) ?? []), row, ...(kept.get(row.key) ?? []), ...(below.get(row.key) ?? []));
+  }
+  return out;
 }
 
 // One group per project: the rollup bar, then anything worth seeing at this level.

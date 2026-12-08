@@ -39,8 +39,11 @@ function staysPut(rows, place, dragId) {
  *   rowAt(clientY)  -> { index, lower } for the row under the pointer, or null
  *   showLine(place) -> draws where the task would go, or clears it for null
  *   scroller        -> scrolled up or down when the pointer nears its edge
+ *   placeAt(hit)    -> optional: where a drop there would go, or null, in place of
+ *                      moving a task in the outline
+ *   drop(place)     -> optional: what letting go there does, in place of saving the move
  */
-export function dragToReorder(downEvent, { dragId, rows, rowAt, showLine, scroller, onDragged }) {
+export function dragToReorder(downEvent, { dragId, rows, rowAt, showLine, scroller, onDragged, placeAt, drop }) {
   const startY = downEvent.clientY;
   let dragging = false;
   let place = null;
@@ -49,8 +52,12 @@ export function dragToReorder(downEvent, { dragId, rows, rowAt, showLine, scroll
 
   const locate = () => {
     const hit = rowAt(lastY);
-    const next = hit ? placement(rows, hit.index, hit.lower, dragId) : null;
-    place = next && !staysPut(rows, next, dragId) ? next : null;
+    if (placeAt) {
+      place = hit ? placeAt(hit) : null;
+    } else {
+      const next = hit ? placement(rows, hit.index, hit.lower, dragId) : null;
+      place = next && !staysPut(rows, next, dragId) ? next : null;
+    }
     showLine(place);
   };
   // Scrolls while the pointer is held near the top or bottom edge.
@@ -100,7 +107,9 @@ export function dragToReorder(downEvent, { dragId, rows, rowAt, showLine, scroll
     clearInterval(scrollTimer);
     document.body.classList.remove('reordering');
     showLine(null);
-    if (commit && dragging && place) api('POST', `/api/tasks/${dragId}/move`, { direction: place.direction, targetId: place.targetId });
+    if (!commit || !dragging || !place) return;
+    if (drop) drop(place);
+    else api('POST', `/api/tasks/${dragId}/move`, { direction: place.direction, targetId: place.targetId });
   };
   const up = () => {
     if (dragging) swallowClick();
