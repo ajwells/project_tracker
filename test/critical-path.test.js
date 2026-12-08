@@ -324,6 +324,29 @@ test("a subtask that isn't first, and never becomes it, can't affect its summary
   assertMatchesSlips(plan, 'k2 is not first');
 });
 
+// BUG-017: one subtask can hold its phase's start while another slips, but a slip that
+// reaches the phase through a link on the phase moves all of its subtasks together.
+test('a slip that reaches a phase through a link on it moves every subtask, so none holds its start', () => {
+  const plan = [project('p', [
+    task('P1'),
+    task('A', { parentId: 'P1', start: '2026-06-08', duration: 4 }),
+    task('P2', { deps: [dep('P1', 'SS', -1)] }),
+    task('B', { parentId: 'P2', start: '2026-06-04', duration: 6 }),
+    task('C', { parentId: 'P2', start: '2026-03-25', duration: 5 }),
+    task('P3', { deps: [dep('P2', 'SS', 0)] }),
+    task('D', { parentId: 'P3', start: '2026-04-26', duration: 15, deps: [dep('B', 'FF', 0)] }),
+    task('E', { parentId: 'P3', start: '2026-04-27', duration: 8, deps: [dep('D', 'SS', -3)] }),
+  ])];
+  const tasks = schedule(...plan);
+  // A starts Jun 8, so both of Phase 2's subtasks start Jun 5 and move with A.
+  assert.equal(tasks.get('B').start, '2026-06-05');
+  assert.equal(tasks.get('C').start, '2026-06-05');
+  assert.equal(tasks.get('D').end, '2026-06-25');
+  // A used to get 9 days, as if C would hold Phase 2's start while A slipped.
+  assert.deepEqual(flags(tasks, 'A', 'B', 'C'), { A: [0, true], B: [9, false], C: [10, false] });
+  assertMatchesSlips(plan, 'random phased plan 42');
+});
+
 // Random plans that had too much float before BUG-001's fix, seed 2372 of the every-option
 // kind, which had too little for the same reason, and two with too little before BUG-002's.
 for (const [seed, options] of [
@@ -469,3 +492,53 @@ for (const [label, options] of [
     assert.ok(checked > 400, `only ${checked} tasks were checked`);
   });
 }
+
+// A random plan of 1 to 3 projects, each with 2 to 4 phases of 1 to 4 tasks. Tasks link
+// to earlier tasks and phases, in their own project or another, and a phase sometimes
+// links to the one before it (BUG-017). Repeatable from its seed.
+function phasedPlan(seed) {
+  const random = randomSource(seed);
+  const lags = [-10, -3, -1, 0, 0, 0, 1, 3, 10];
+  const projects = [];
+  const leaves = [];
+  const phases = [];
+  const count = 1 + random(3);
+  for (let p = 0; p < count; p++) {
+    const tasks = [];
+    const phaseCount = 2 + random(3);
+    for (let k = 0; k < phaseCount; k++) {
+      const phase = `p${p}ph${k}`;
+      tasks.push(task(phase, { start: '2026-03-02' }));
+      phases.push(phase);
+      const size = 1 + random(4);
+      for (let j = 0; j < size; j++) {
+        const id = `${phase}t${j}`;
+        const deps = leaves.concat(phases.filter((x) => x !== phase && !x.startsWith(phase))).filter(() => random(4) === 0).slice(0, 3)
+          .map((t) => dep(t, TYPES[random(4)], lags[random(lags.length)]));
+        const milestone = random(8) === 0;
+        tasks.push(task(id, {
+          parentId: phase, duration: milestone ? 0 : 1 + random(15), milestone, deps,
+          start: `2026-0${3 + random(4)}-${String(1 + random(27)).padStart(2, '0')}`, startSet: random(4) === 0,
+        }));
+        leaves.push(id);
+      }
+      if (random(4) === 0 && k > 0) tasks.find((t) => t.id === phase).deps.push(dep(`p${p}ph${k - 1}`, TYPES[random(4)], lags[random(lags.length)]));
+    }
+    projects.push(project(`p${p}`, tasks, random(3) === 0 ? { workWeekends: true } : {}));
+  }
+  return projects;
+}
+
+// Seeds that had too much float before BUG-017's fix: links leaving one phase for the next,
+// a predecessor starting before the phase it feeds, and a chain of three linked phases.
+for (const seed of [42, 415, 485, 596, 616, 763, 1417]) {
+  test(`random phased plan ${seed} matches real slips`, () => {
+    assertMatchesSlips(phasedPlan(seed), `phased seed ${seed}`);
+  });
+}
+
+test('random plans with several phases per project match real slips', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 200; seed++) checked += assertMatchesSlips(phasedPlan(seed), `phased seed ${seed}`);
+  assert.ok(checked > 2000, `only ${checked} tasks were checked`);
+});
