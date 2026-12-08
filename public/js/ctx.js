@@ -28,6 +28,16 @@ const storage = {
   },
 };
 
+const LINKED_PLACES = 'tracker.linkedRows';
+const readPlaces = () => {
+  try {
+    const all = JSON.parse(storage.get(LINKED_PLACES, '{}'));
+    return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+  } catch {
+    return {};
+  }
+};
+
 export const ctx = {
   data: null,
   route: { projectId: null, tab: 'overview' },
@@ -55,6 +65,20 @@ export const ctx = {
   },
   set actor(name) {
     storage.set('tracker.name', name || null);
+  },
+
+  // Where other projects' tasks were dragged on a project's Gantt (FEAT-012), as
+  // [{ id, after }] in order. Kept in this browser only and never saved with the
+  // project (D-066, D-101).
+  linkedPlaces(projectId) {
+    const all = readPlaces();
+    return Array.isArray(all[projectId]) ? all[projectId].filter((p) => typeof p?.id === 'string' && typeof p.after === 'string') : [];
+  },
+  setLinkedPlaces(projectId, places) {
+    const all = readPlaces();
+    if (places.length) all[projectId] = places;
+    else delete all[projectId];
+    storage.set(LINKED_PLACES, Object.keys(all).length ? JSON.stringify(all) : null);
   },
 
   project(id) {

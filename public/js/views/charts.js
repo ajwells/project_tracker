@@ -168,7 +168,7 @@ export function renderGanttView(view, project) {
 
   // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
-    ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden)
+    ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden, ctx.linkedPlaces(project.id))
     : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed, projects: ctx.portfolioProjects() }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
@@ -275,7 +275,7 @@ export function renderGanttView(view, project) {
     range: heldRange(held),
     window: windowOf(project),
   });
-  mountGantt(scroller, layout, pal, rows, held, !!project);
+  mountGantt(scroller, layout, pal, rows, held, project);
   scroller.addEventListener('firstshow', () => {
     if (zoom === 'fit') return;
     const { startN, ppd } = layout.geometry;
@@ -328,7 +328,7 @@ function drawGhosts(body, moves, g, rows, pal) {
   return layer;
 }
 
-function mountGantt(scroller, layout, pal, rows, held, reorderable) {
+function mountGantt(scroller, layout, pal, rows, held, project) {
   const { regions, geometry: g, width, height } = layout;
   const chartW = width - g.labelWidth;
   const bodyH = g.rowsBottom - g.rowsTop;
@@ -357,6 +357,11 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
       ctx.hidden.add(key.slice(5));
       hideTip();
       ctx.render();
+    } else if (key.startsWith('unplace:')) {
+      const id = key.slice(8);
+      ctx.setLinkedPlaces(project.id, ctx.linkedPlaces(project.id).filter((p) => p.id !== id));
+      hideTip();
+      ctx.render();
     } else if (key.startsWith('toggle:')) {
       const raw = key.slice(7);
       const id = raw.startsWith('project:') ? raw.slice(8) : raw;
@@ -370,18 +375,22 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     }
   });
 
-  // Drag a task's name up or down to reorder it, on a project's own chart. The other
-  // projects' tasks listed after its own can't be moved here.
-  if (reorderable) {
+  // Drag a name up or down, on a project's own chart. Its own tasks move in the outline,
+  // which is saved. Another project's task (FEAT-012) only moves on this chart, kept in
+  // this browser as "right below task X", so it follows X wherever X goes (D-092).
+  if (project) {
     const NS = 'http://www.w3.org/2000/svg';
     const order = rows.filter((r) => !r.external).map((r) => ({ id: r.key, depth: r.depth, open: !!r.collapsible && !r.collapsed }));
+    const ownAt = new Map(order.map((r, i) => [r.id, i]));
+    const shownAt = rows.flatMap((r, i) => (r.external ? [] : [i])); // own row -> chart row
     let lines = [];
-    const showLine = (place) => {
+    // A line across both panes at a gap between the chart's rows.
+    const drawLine = (edge, depth) => {
       for (const line of lines) line.remove();
       lines = [];
-      if (!place) return;
-      const y = g.rowsTop + place.edge * g.rowH;
-      const from = 10 + place.depth * 14;
+      if (edge === null) return;
+      const y = g.rowsTop + edge * g.rowH;
+      const from = 10 + depth * 14;
       for (const [svg, x1, x2] of [[labels, from, g.labelWidth], [body, g.labelWidth, width]]) {
         const line = document.createElementNS(NS, 'line');
         Object.entries({ x1, x2, y1: y, y2: y, stroke: pal.selected, 'stroke-width': 2, 'pointer-events': 'none', 'data-drop-line': 'true' })
@@ -394,21 +403,72 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
       labels.append(dot);
       lines.push(dot);
     };
-    const rowAt = (clientY) => {
+    const chartRowAt = (clientY) => {
       const box = labels.getBoundingClientRect();
       const y = (clientY - box.top) * (bodyH / box.height);
       const index = Math.floor(y / g.rowH);
-      if (index < 0 || index >= order.length) return null;
+      if (index < 0 || index >= rows.length) return null;
       return { index, lower: y - index * g.rowH >= g.rowH / 2 };
+    };
+    // For moving one of the project's own tasks, a linked row counts as part of the task
+    // it goes with: the top half of the one after it, or the bottom half of the one before.
+    const ownRowAt = (clientY) => {
+      const hit = chartRowAt(clientY);
+      if (!hit) return null;
+      const row = rows[hit.index];
+      if (!row.external) return { index: ownAt.get(row.key), lower: hit.lower };
+      const next = rows.slice(hit.index + 1).find((r) => !r.external);
+      const prev = rows.slice(0, hit.index).reverse().find((r) => !r.external);
+      if ((row.side !== 'below' || !prev) && next) return { index: ownAt.get(next.key), lower: false };
+      return prev ? { index: ownAt.get(prev.key), lower: true } : null;
+    };
+    // A gap in the outline, drawn below the linked rows that stay with the task above it.
+    const ownLine = (place) => {
+      if (!place) return drawLine(null);
+      let edge = place.edge > 0 ? shownAt[place.edge - 1] + 1 : 0;
+      while (edge < rows.length && rows[edge].external && rows[edge].side !== 'above') edge++;
+      drawLine(edge, place.depth);
+    };
+    // Letting go of a linked row keeps it right below the nearest task of this project
+    // above the line, after any rows already kept there that are above the line too.
+    const dropLinked = (dragAt) => (place) => {
+      const rest = rows.filter((_, i) => i !== dragAt);
+      const edge = place.edge > dragAt ? place.edge - 1 : place.edge;
+      let at = edge - 1;
+      while (at >= 0 && rest[at].external) at--;
+      const after = at >= 0 ? rest[at].key : '';
+      const keptAbove = rest.slice(at + 1, edge).filter((r) => r.moved).map((r) => r.key);
+      const id = rows[dragAt].key;
+      const places = ctx.linkedPlaces(project.id).filter((p) => p.id !== id);
+      const prior = keptAbove.length ? places.findIndex((p) => p.id === keptAbove.at(-1)) : -1;
+      places.splice(prior + 1, 0, { id, after });
+      ctx.setLinkedPlaces(project.id, places);
+      ctx.render();
     };
     labels.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
       const control = event.target.closest?.('[data-task]')?.getAttribute('data-task') ?? '';
-      if (control.startsWith('toggle:') || control.startsWith('hide:')) return;
-      const hit = rowAt(event.clientY);
+      if (control.startsWith('toggle:') || control.startsWith('hide:') || control.startsWith('unplace:')) return;
+      const hit = chartRowAt(event.clientY);
       if (!hit) return;
       event.preventDefault();
-      dragToReorder(event, { dragId: order[hit.index].id, rows: order, rowAt, showLine, scroller });
+      const row = rows[hit.index];
+      if (!row.external) {
+        dragToReorder(event, { dragId: row.key, rows: order, rowAt: ownRowAt, showLine: ownLine, scroller });
+        return;
+      }
+      dragToReorder(event, {
+        dragId: row.key,
+        rows,
+        rowAt: chartRowAt,
+        scroller,
+        showLine: (place) => drawLine(place ? place.edge : null, 0),
+        placeAt: ({ index, lower }) => {
+          const edge = lower ? index + 1 : index;
+          return edge === hit.index || edge === hit.index + 1 ? null : { edge };
+        },
+        drop: dropLinked(hit.index),
+      });
     });
   }
 
