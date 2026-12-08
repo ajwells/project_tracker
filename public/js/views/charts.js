@@ -9,6 +9,7 @@ import { layoutTimeline, portfolioGroups, projectGroups } from '../chart/timelin
 import { openExportDialog } from '../export.js';
 import { heldEdit, previewEdit, proposeEdit } from '../held-edit.js';
 import { dragToReorder } from '../reorder.js';
+import { mountQuickLink } from '../quick-link.js';
 
 const seg = (options, value, onChange, label) => h('div', { class: 'seg', role: 'group', 'aria-label': label },
   options.map(([key, text]) => h('button', {
@@ -344,6 +345,8 @@ function mountGantt(scroller, layout, pal, rows, held, project) {
   const grid = h('div', { class: 'gantt-grid', style: { gridTemplateColumns: `${g.labelWidth}px ${chartW}px` } }, corner, head, labels, body);
   scroller.append(grid);
   const heldGhosts = held ? drawGhosts(body, [held.preview.self, ...held.preview.moved], g, rows, pal) : null;
+  // A dot past the bar pointed at, to drag a link from (FEAT-013).
+  mountQuickLink({ body, g, bars: layout.bars, rows, pal, project });
 
   let dragged = false;
   grid.addEventListener('click', (event) => {

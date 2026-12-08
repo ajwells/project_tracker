@@ -5,6 +5,8 @@ import { confirmDialog, DEP_TYPES, dayWord, describeDep, describeLinkBuffer, FIR
 import { orderedTasks } from '../chart/gantt.js';
 import { openNameDialog } from './dialogs.js';
 import { dropEdit, heldEdit, proposeEdit } from '../held-edit.js';
+import { addLink, editLinks, withLinkEdits } from '../link-edits.js';
+import { linkedNote } from '../quick-link.js';
 
 let renderedFor = null;
 let listening = false;
@@ -262,17 +264,24 @@ function datesMoved(entry) {
   return `${which}${fmtDate(from)} → ${fmtDate(to)} · ${shiftWords(entry.shift)}`;
 }
 
-function heldEditCard({ fields, preview }, task) {
+function heldEditCard({ fields, preview, link, chart }, task) {
   const { self, moved, conflicts, finishes, buffers } = preview;
   const others = conflicts.filter((c) => c.id !== task.id);
-  const title = moved.length
+  const selfMoved = self.fromStart !== self.start || self.fromEnd !== self.end;
+  // A link dragged on the Gantt (FEAT-013) moves this task too, so it counts it.
+  const linkTitle = () => {
+    const count = moved.length + (selfMoved ? 1 : 0);
+    const what = `The link after "${ctx.findTask(link)?.task.name ?? ''}"`;
+    return count ? `${what} moves ${plural(count, 'task')}` : others.length ? `${what} causes a conflict` : `${what} no longer moves any task`;
+  };
+  const title = link ? linkTitle() : moved.length
     ? `This change moves ${plural(moved.length, 'other task')}`
     : others.length ? 'This change causes a conflict' : 'This change no longer affects other tasks';
   const inProject = (entry) => (entry.projectName ? `${entry.name} (${entry.projectName})` : entry.name);
 
   // A button clicked with the keyboard is about to disappear, so give focus somewhere to go.
   const refocus = (event) => {
-    if (!event.detail) document.querySelector(`.drawer [name=${Object.keys(fields)[0]}]`)?.focus();
+    if (!event.detail) document.querySelector(link ? '.drawer [aria-label="Predecessor task"]' : `.drawer [name=${Object.keys(fields)[0]}]`)?.focus();
   };
   const row = (name, detail, cls) => h('li', { class: cls }, h('b', {}, name), h('span', {}, detail));
   const landed = fields.start && self.start !== fields.start ? fields.start : null;
@@ -282,7 +291,7 @@ function heldEditCard({ fields, preview }, task) {
     h('ul', { class: 'held-edit-list' },
       conflicts.map((entry) => row(`New conflict: ${inProject(entry)}`, `Breaks its link to ${entry.with.map((n) => `"${n}"`).join(', ')}.`, 'bad')),
       finishes.map((f) => row(finishes.length > 1 ? `${f.name} finish` : 'Project finish', `${fmtDate(f.from)} → ${fmtDate(f.to)}`)),
-      self.fromStart !== self.start || self.fromEnd !== self.end ? row('This task', datesMoved(self)) : null,
+      selfMoved ? row('This task', datesMoved(self)) : null,
       landed ? row('Date entered', `${fmtDate(landed)} isn't available, so this task lands on ${fmtDate(self.start)}, because of its links or calendar.`) : null,
       moved.map((entry) => h('li', { 'data-moved': entry.id }, h('b', {}, inProject(entry)), h('span', {}, datesMoved(entry)))),
       buffers.map((b) => row(`Buffer: ${b.from} → ${b.to}`, `${plural(b.was, dayWord(b.unit))} → ${plural(b.now, dayWord(b.unit))}`))),
@@ -299,29 +308,16 @@ function heldEditCard({ fields, preview }, task) {
         class: 'btn primary', type: 'button', 'data-action': 'apply-edit',
         onclick: async (event) => {
           dropEdit();
-          await api('PATCH', `/api/tasks/${task.id}`, fields);
+          if (link) {
+            const saving = addLink(task.id, link); // shown in the list at once, until it's saved
+            ctx.render();
+            if (await saving) linkedNote(link, task.id, chart);
+          } else {
+            await api('PATCH', `/api/tasks/${task.id}`, fields);
+          }
           refocus(event);
         },
       }, 'Apply')));
-}
-
-// A save sends a task's whole list of links, so one built before the last save finished
-// would undo it. Edits wait their turn and apply to the list as saved. Until then, the
-// panel shows them on top of it. An edit may be applied more than once, so must allow that.
-const linkEdits = [];
-let linkSaves = Promise.resolve();
-const withLinkEdits = (task) => linkEdits.filter((e) => e.taskId === task.id).reduce((deps, e) => e.apply(deps), task.deps);
-
-function editLinks(taskId, apply) {
-  const entry = { taskId, apply };
-  linkEdits.push(entry);
-  linkSaves = linkSaves.then(async () => {
-    const found = ctx.findTask(taskId);
-    const saved = found ? await api('PATCH', `/api/tasks/${taskId}`, { deps: apply(found.task.deps) }) : null;
-    linkEdits.splice(linkEdits.indexOf(entry), 1);
-    // A refused edit was still showing when the refusal redrew the panel.
-    if (!saved) ctx.render();
-  });
 }
 
 function dependenciesSection(project, task) {
@@ -391,7 +387,7 @@ function dependenciesSection(project, task) {
     .filter((t) => t.deps.some((d) => d.taskId === task.id))
     .map((t) => ({ project: p, task: t, dep: t.deps.find((d) => d.taskId === task.id) })));
 
-  return h('section', { class: 'drawer-section' },
+  return h('section', { class: 'drawer-section', 'data-section': 'links' },
     h('h3', {}, 'Depends on'),
     rows.length ? h('div', {}, rows) : h('p', { class: 'small muted' }, 'No predecessors.'),
     h('div', { class: 'dep-add' },
@@ -403,7 +399,7 @@ function dependenciesSection(project, task) {
           const taskId = adding.taskId;
           if (!taskId) return;
           adding.taskId = '';
-          editLinks(task.id, (deps) => (deps.some((d) => d.taskId === taskId) ? deps : [...deps, { taskId, type: 'FS', lag: 0 }]));
+          addLink(task.id, taskId);
           redraw();
         },
       }, 'Add')),

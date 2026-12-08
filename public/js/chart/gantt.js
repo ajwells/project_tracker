@@ -434,6 +434,9 @@ export function layoutGantt({
     height: totalH,
     regions,
     geometry: { labelWidth, top, head: HEAD, rowsTop, rowH: ROW, ppd, startN, totalW, totalH, rowsBottom },
+    // Where each row's bar or milestone sits, { left, right, cy } by row key, for the
+    // screen's drag-to-link dot (FEAT-013).
+    bars: geometry,
     xToDate: (px) => fromN(Math.floor(startN + (px - labelWidth) / ppd)),
   };
 }
