@@ -1,3 +1,11 @@
+---
+id: TASK-011
+---
 
-## Claude · 2026-12-08 07:58
-You queued this after FEAT-012, but its plan (D-112) says it should wait for BUG-017: it draws the same float BUG-017 gets wrong, and BUG-017 has no approved fix yet. I'll hold it until BUG-017 is merged unless you say otherwise. Reply "start anyway" to build it after FEAT-012 regardless.
+## you · 2026-12-08 07:59
+bug 17 is merged
+
+## Claude · 2026-12-08 07:59
+BUG-017 isn't merged yet: it's still in the inbox with a proposed fix (case 1 only), and no code for it exists on master or any branch. You may be thinking of **BUG-014** (float slow on big plans), which was merged on Dec 5.
+
+So TASK-011 stays held. Two ways forward: press **Approve & start** on BUG-017 and I'll start TASK-011 once its fix is merged; or reply "start anyway" and it builds after FEAT-012 on today's float (its "what drives" view would show BUG-017's wrong values until that's fixed).
