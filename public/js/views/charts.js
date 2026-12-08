@@ -37,8 +37,11 @@ function portfolioSpan() {
   };
 }
 
-// The project's own hidden tasks (not what's under them), in outline order.
-const hiddenTasks = (project) => (project ? project.tasks.filter((t) => ctx.hidden.has(t.id)) : []);
+// The hidden tasks themselves (not what's under them), in outline order: the project's own,
+// or on All projects every project's on show, named "Project › Phase" (D-100).
+const hiddenTasks = (project) => (project
+  ? project.tasks.filter((t) => ctx.hidden.has(t.id)).map((t) => ({ id: t.id, name: t.name }))
+  : ctx.portfolioProjects().flatMap((p) => p.tasks.filter((t) => ctx.hidden.has(t.id)).map((t) => ({ id: t.id, name: `${p.name} › ${t.name}` }))));
 
 // The From / To picked for a project's charts, or null when both are Auto.
 const windowOf = (project) => (project ? ctx.dateWindow.get(project.id) ?? null : null);
@@ -47,7 +50,7 @@ const windowOf = (project) => (project ? ctx.dateWindow.get(project.id) ?? null 
 // hidden summary, and the picked dates.
 function exportNote(project) {
   const parts = [];
-  const count = project ? hiddenIn(project, ctx.hidden).size : 0;
+  const count = (project ? [project] : ctx.portfolioProjects()).reduce((n, p) => n + hiddenIn(p, ctx.hidden).size, 0);
   if (count) parts.push(`${plural(count, 'task')} hidden`);
   const picked = windowOf(project);
   if (picked?.start && picked?.end) parts.push(fmtRange(picked.start, picked.end));
@@ -118,7 +121,7 @@ function hiddenControl(project) {
     class: 'hidden-tasks',
     'data-action': 'hidden',
     'aria-label': 'Hidden tasks',
-    title: 'Tasks hidden from the charts until the page reloads',
+    title: 'Tasks hidden from every chart, kept in this browser',
     onchange: (event) => {
       const value = event.target.value;
       if (value === '*') for (const t of tasks) ctx.hidden.delete(t.id);
@@ -167,10 +170,10 @@ export function renderGanttView(view, project) {
   const showLags = options.lags;
   const showWhere = !project && ctx.projectLabels;
 
-  // Hidden tasks leave a project's own chart only; the portfolio shows everything.
+  // Hidden tasks leave every chart, a project's own and All projects (FEAT-015).
   const build = (fn, collapsed) => (project
     ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden, ctx.linkedPlaces(project.id))
-    : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed, projects: ctx.portfolioProjects() }));
+    : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed, projects: ctx.portfolioProjects(), hidden: ctx.hidden }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
 
@@ -643,7 +646,7 @@ export function renderTimelineView(view, project) {
   const pal = PALETTES[mode];
   const colorFn = (name) => projectColor(name, mode);
   const scope = ctx.timelineScope;
-  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data, ctx.hidden) : portfolioGroups(ctx.data, scope, fn, ctx.portfolioProjects()));
+  const build = (fn) => (project ? projectGroups(project, scope, fn, ctx.data, ctx.hidden) : portfolioGroups(ctx.data, scope, fn, ctx.portfolioProjects(), ctx.hidden));
   const groups = build(colorFn);
   const hasItems = groups.some((g) => g.items.length);
   const showConflicts = ctx.timelineConflicts;

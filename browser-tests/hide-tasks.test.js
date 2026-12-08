@@ -1,6 +1,6 @@
 // Hiding tasks from a project's charts (FEAT-005, TASK-007): the eye beside a name hides
 // it, the chart's dates fit what's left, and a summary reaching further is cut at the edge.
-// Hides reach the Timeline and exports, not the portfolio, and last until reload.
+// Hides reach the Timeline, exports and All projects, and last after a reload (FEAT-015).
 
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -118,7 +118,7 @@ describe('hiding tasks from a project\'s charts', { concurrency: CONCURRENCY }, 
     assert.doesNotMatch(svg, /data-hide/);
   });
 
-  scenario('hides reach the Timeline, not the portfolio, and end on reload', '#/p/proj/gantt', async (page) => {
+  scenario('hides reach the Timeline and All projects, and last after a reload', '#/p/proj/gantt', async (page) => {
     await page.waitForSelector('.pane-body');
     await hide(page, 'orders');
     await soon(async () => assert.ok(await hiddenSelect(page)));
@@ -133,14 +133,15 @@ describe('hiding tasks from a project\'s charts', { concurrency: CONCURRENCY }, 
     await page.evaluate(() => { location.hash = '#/portfolio/gantt'; });
     await page.waitForSelector('.pane-body');
     await pressText(page, '.seg button', 'All tasks');
-    await soon(async () => assert.ok(await page.$('.pane-body rect[data-task=orders]')));
-    assert.equal(await page.$('.pane-labels [data-task^="hide:"]'), null, 'no eyes on the portfolio');
+    await soon(async () => assert.ok(await page.$('.pane-body rect[data-task=crane]')));
+    assert.equal(await page.$('.pane-body rect[data-task=orders]'), null, 'one list for every chart (D-087)');
 
     await page.reload();
     await page.evaluate(() => { location.hash = '#/p/proj/gantt'; });
     await page.waitForSelector('.pane-body');
-    await soon(async () => assert.ok((await names(page)).includes('orders')));
-    assert.equal(await hiddenSelect(page), null);
+    await soon(async () => assert.ok((await names(page)).includes('crane')));
+    assert.ok(!(await names(page)).includes('orders'), 'kept after a reload (D-090)');
+    assert.ok(await hiddenSelect(page));
   });
 
   scenario('a key-items Timeline cuts a phase whose early task is hidden', '#/p/proj/gantt', async (page) => {
