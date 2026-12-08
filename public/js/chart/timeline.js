@@ -355,18 +355,25 @@ export function projectGroups(project, scope, colorFn, state, hidden = new Set()
 // Which phase an item sits under, and whether it's that phase's own bar.
 const phaseFields = (task, phaseOf) => ({ phase: phaseOf(task), lead: !task.parentId && task.computed.isSummary });
 
-// `projects` is the ones on show; `state` stays whole, for looking up any task.
-export function portfolioGroups(state, scope, colorFn, projects = state.projects) {
+// `projects` is the ones on show; `state` stays whole, for looking up any task. Hidden
+// tasks, and everything under them, are left out too (FEAT-015).
+export function portfolioGroups(state, scope, colorFn, projects = state.projects, hidden = new Set()) {
   return projects
     .filter((p) => p.tasks.length)
     .map((project) => {
       const color = colorFn(project.color);
-      const { phases, phaseOf } = phasesOf(project);
-      const items = selectTasks(project, scope).map((t) => ({
-        ...itemFrom(t, color, state, project.name),
-        ...phaseFields(t, phaseOf),
-        ...(t.milestone ? { where: whereIn(project, t) } : {}),
-      }));
+      const hiddenAll = hiddenIn(project, hidden);
+      const visible = { ...project, tasks: project.tasks.filter((t) => !hiddenAll.has(t.id)) };
+      const { phases, phaseOf } = phasesOf(visible);
+      const items = selectTasks(visible, scope).map((t) => {
+        const item = {
+          ...itemFrom(t, color, state, project.name),
+          ...phaseFields(t, phaseOf),
+          ...(t.milestone ? { where: whereIn(project, t) } : {}),
+        };
+        const fit = visibleSpan(t, project, hiddenAll);
+        return fit === undefined ? item : { ...item, fit };
+      });
       return { label: project.name, color, items, phases };
     });
 }

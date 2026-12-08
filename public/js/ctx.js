@@ -28,12 +28,59 @@ const storage = {
   },
 };
 
+// A set kept in this browser under `key`, saved on every change.
+class StoredSet extends Set {
+  constructor(key) {
+    super();
+    this.key = key;
+    try {
+      for (const value of JSON.parse(storage.get(key, '[]'))) super.add(value);
+    } catch {
+      // An unreadable copy starts empty.
+    }
+  }
+  add(value) {
+    if (!this.has(value)) {
+      super.add(value);
+      this.save();
+    }
+    return this;
+  }
+  delete(value) {
+    const had = super.delete(value);
+    if (had) this.save();
+    return had;
+  }
+  clear() {
+    super.clear();
+    this.save();
+  }
+  // Drops what isn't in `known` any more, such as a deleted task.
+  keepOnly(known) {
+    let dropped = false;
+    for (const value of this) if (!known.has(value)) dropped = super.delete(value) || dropped;
+    if (dropped) this.save();
+  }
+  save() {
+    storage.set(this.key, this.size ? JSON.stringify([...this]) : null);
+  }
+}
+
+let data = null;
+
 export const ctx = {
-  data: null,
+  // Every new copy of the data drops hides of tasks it no longer has.
+  get data() {
+    return data;
+  },
+  set data(value) {
+    data = value;
+    if (value?.projects) ctx.hidden.keepOnly(new Set(value.projects.flatMap((p) => p.tasks.map((t) => t.id))));
+  },
   route: { projectId: null, tab: 'overview' },
   taskId: null,
   collapsed: new Set(),
-  hidden: new Set(), // tasks hidden from a project's charts, until the page reloads
+  hidden: new StoredSet('tracker.hidden'), // tasks hidden from every chart, by task id, kept in this browser (FEAT-015)
   showHiddenProjects: false, // "Show N hidden projects" on All projects, until the page reloads
   dateWindow: new Map(), // { start, end } picked for a project's charts, by project id, until the page reloads
   filters: { search: '', poc: '', status: '' },

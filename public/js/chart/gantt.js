@@ -761,7 +761,9 @@ export function whereIn(project, task) {
   return top !== task && top.computed.isSummary ? `${project.name} · ${top.name}` : project.name;
 }
 
-export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set(), projects = state.projects } = {}) {
+// Hidden tasks (FEAT-015) leave with everything under them, in both details; a project's own
+// bar keeps its real dates (D-088). All tasks has the eye, as on a project's chart (D-099).
+export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set(), projects = state.projects, hidden = new Set() } = {}) {
   const rows = [];
   const links = [];
   const crossIds = new Set(state.crossLinks.flatMap((l) => [l.fromTaskId, l.toTaskId]));
@@ -785,13 +787,18 @@ export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new 
       tip: `${project.name}\n${s.start ? `${fmtDate(s.start)} – ${fmtDate(s.end, true)}` : 'No dates yet'}\n${s.progress}% complete · ${plural(s.taskCount, 'task')}`,
     });
     if (isCollapsed) continue;
-    for (const task of orderedTasks(project)) {
+    const hiddenAll = hiddenIn(project, hidden);
+    for (const task of orderedTasks(project, new Set(), hiddenAll)) {
       const keep = detail === 'all'
         ? true
         : !task.computed.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline);
       if (!keep) continue;
       shown.add(task.id);
-      const row = taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name) });
+      const fit = visibleSpan(task, project, hiddenAll);
+      const row = taskRow(task, project, colorFn, state, {
+        wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name),
+        hideable: detail === 'all', ...(fit !== undefined ? { fit } : {}),
+      });
       rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }
   }
