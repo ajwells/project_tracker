@@ -10,6 +10,7 @@ import { openExportDialog } from '../export.js';
 import { heldEdit, previewEdit, proposeEdit } from '../held-edit.js';
 import { dragToReorder } from '../reorder.js';
 import { mountQuickLink } from '../quick-link.js';
+import { drivesTo, findTarget, targetOptions } from '../drives.js';
 
 const seg = (options, value, onChange, label) => h('div', { class: 'seg', role: 'group', 'aria-label': label },
   options.map(([key, text]) => h('button', {
@@ -136,10 +137,14 @@ function hiddenControl(project) {
 
 const conflictKey = (pal) => h('span', {}, h('i', { class: 'conflict-key', style: { background: pal.conflict, color: pal.surface } }, '!'), 'Conflict');
 
-function ganttLegend(pal, color, showCritical, showBaseline, hasCross, hasConflicts, hasHolidays, phases = []) {
+// With a target (TASK-011), its red is named for it, with "Nd spare" and faded explained
+// when the chart has them.
+function ganttLegend(pal, color, showCritical, showBaseline, hasCross, hasConflicts, hasHolidays, phases = [], drives = null) {
   return h('div', { class: 'legend' },
     h('span', {}, h('i', { style: { background: `linear-gradient(90deg, ${color} 50%, ${mix(color, pal.surface, 0.68)} 50%)` } }), 'Done / remaining'),
-    showCritical ? h('span', {}, h('i', { style: { border: `1.5px solid ${pal.critical}` } }), 'Critical path') : null,
+    showCritical ? h('span', { 'data-legend': drives ? 'drives' : 'critical' }, h('i', { style: { border: `1.5px solid ${pal.critical}` } }), drives?.label ?? 'Critical path') : null,
+    drives?.spare ? h('span', { 'data-legend': 'spare' }, h('b', { style: { color: pal.spare, fontSize: '11px', marginRight: '4px' } }, 'Nd spare'), 'could move it later') : null,
+    drives?.faded ? h('span', { 'data-legend': 'faded' }, h('i', { style: { background: mix(color, pal.surface, 0.88) } }), "Faded: can't move it") : null,
     ...phases.map((p) => h('span', { 'data-phase': p.id }, h('i', { style: { border: `1.5px solid ${phaseColor(pal, p)}` } }), `${p.name} path`)),
     h('span', {}, h('i', { class: 'ms', style: { background: color } }), 'Milestone'),
     hasConflicts ? conflictKey(pal) : null,
@@ -160,9 +165,50 @@ const linksChoice = () => h('span', { class: 'links-choice', style: { display: '
     ctx.render();
   }, 'Links'));
 
+// The target picker (TASK-011, D-104): a box to type any task's or phase's name, whose list
+// starts with the milestones by date. Emptying it, or its ×, stops showing a target.
+// `entries` are { task, name }; `onPick` gets a task id, or null.
+function targetPicker(entries, current, onPick, lead = 'to') {
+  const options = targetOptions(entries);
+  const now = options.find((o) => o.id === current) ?? null;
+  const nameOf = (id) => entries.find((e) => e.task.id === id)?.task.name ?? '';
+  const commit = (el) => {
+    const value = el.value.trim();
+    if (!value) {
+      if (current) onPick(null);
+      return;
+    }
+    if (now && el.value === now.label) return;
+    const found = findTarget(options, value, nameOf);
+    if (!found) {
+      el.value = now?.label ?? '';
+      toast(`No task or phase here is called "${value}".`, 'error');
+      return;
+    }
+    onPick(found.id);
+  };
+  return h('span', { class: 'target-pick', style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+    h('span', { class: 'small muted' }, lead),
+    h('input', {
+      type: 'text', list: 'target-options', value: now?.label ?? '', placeholder: 'Pick a milestone or type a name',
+      'aria-label': 'Target', 'data-action': 'target', autocomplete: 'off', style: { width: '230px' },
+      title: 'What drives this task or phase is shown: red, spare days, or faded',
+      onchange: (e) => commit(e.target),
+      // A pick from the list applies at once; typing waits for Enter or leaving the box.
+      oninput: (e) => {
+        if (e.inputType === 'insertReplacementText' || e.inputType === undefined) commit(e.target);
+      },
+    }),
+    h('datalist', { id: 'target-options' }, options.map((o) => h('option', { value: o.label }, o.milestone ? fmtDate(o.date, true) : ''))),
+    current ? h('button', {
+      class: 'btn ghost icon', type: 'button', 'data-action': 'clear-target', 'aria-label': 'Stop showing what drives it', title: 'Stop showing what drives it',
+      onclick: () => onPick(null),
+    }, '×') : null);
+}
+
 // "Critical path: Off · Each project · Whole portfolio" on All projects (FEAT-014, D-085).
-// Each project draws every project's own path. Whole portfolio, what drives a target you
-// pick, comes with TASK-011, so it can't be picked yet. Kept in this browser (D-110).
+// Each project draws every project's own path; Whole portfolio, what drives a target you
+// pick (TASK-011), with its picker beside it. Kept in this browser (D-110).
 const pathChoice = () => {
   const value = ctx.portfolioPath;
   const option = (key, label, extra = {}) => h('button', {
@@ -180,7 +226,13 @@ const pathChoice = () => {
     h('div', { class: 'seg', role: 'group', 'aria-label': 'Critical path' },
       option('off', 'Off'),
       option('each', 'Each project'),
-      option('portfolio', 'Whole portfolio', { disabled: true, title: 'What drives a task or phase you pick: coming soon' })));
+      option('portfolio', 'Whole portfolio', { title: 'What drives a task or phase you pick, across projects' })),
+    value === 'portfolio'
+      ? targetPicker(ctx.portfolioProjects().flatMap((p) => p.tasks.map((task) => ({ task, name: `${p.name} › ${task.name}` }))), ctx.portfolioTarget, (id) => {
+        ctx.portfolioTarget = id;
+        ctx.render();
+      })
+      : null);
 };
 
 export function renderGanttView(view, project) {
@@ -193,9 +245,6 @@ export function renderGanttView(view, project) {
   const colorFn = (name) => projectColor(name, mode);
   const hasBaseline = !!project?.baseline;
   const showBaseline = hasBaseline && options.baseline;
-  const showCritical = project ? options.critical : ctx.portfolioPath === 'each';
-  // On All projects, the phase paths kept on with a project's "paths" mark (D-086).
-  const showPhases = project ? options.phases : true;
   const showConflicts = options.conflicts;
   // Holidays belong to each project, so only a project's own chart shows them.
   const projectHolidays = project?.calendar?.holidays ?? [];
@@ -204,13 +253,39 @@ export function renderGanttView(view, project) {
   const showWhere = !project && ctx.projectLabels;
 
   // Hidden tasks leave every chart, a project's own and All projects (FEAT-015).
-  const build = (fn, collapsed) => (project
-    ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden, ctx.linkedPlaces(project.id))
+  const rowsWith = (drives) => (fn, collapsed) => (project
+    ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden, ctx.linkedPlaces(project.id), drives)
     : portfolioRows(ctx.data, fn, {
       detail: options.detail, links: ctx.portfolioArrows, path: ctx.portfolioPath, keptPaths: ctx.keptPaths, collapsed, projects: ctx.portfolioProjects(),
-      hidden: ctx.hidden,
+      hidden: ctx.hidden, drives,
     }));
-  const { rows, links } = build(colorFn, ctx.collapsed);
+  // What drives a target (TASK-011): on All projects with Whole portfolio, across every
+  // project; on a project's chart, through its own tasks and the linked rows on it (D-105).
+  const targetId = project ? ctx.projectTarget(project.id) : ctx.portfolioPath === 'portfolio' ? ctx.portfolioTarget : null;
+  let drives = null;
+  let plain = null;
+  if (project) {
+    plain = rowsWith(null)(colorFn, ctx.collapsed);
+    if (targetId) drives = drivesTo(targetId, new Set([...project.tasks.map((t) => t.id), ...plain.rows.filter((r) => r.external).map((r) => r.key)]));
+  } else if (targetId) {
+    drives = drivesTo(targetId);
+  }
+  const target = drives ? ctx.findTask(drives.target) : null;
+  const drivesLabel = target ? `Drives ${target.task.name}` : null;
+  const showCritical = drives ? true : project ? options.critical : ctx.portfolioPath === 'each';
+  // On All projects, the phase paths kept on with a project's "paths" mark (D-086). On a
+  // project's chart, a target's path takes the place of its phase paths, as of its red one.
+  const showPhases = project ? options.phases && !drives : true;
+  const build = rowsWith(drives);
+  const { rows, links } = drives || !plain ? build(colorFn, ctx.collapsed) : plain;
+  // The project's own picker, beside its Critical path box (D-098).
+  const projectPicker = () => targetPicker([
+    ...project.tasks.map((task) => ({ task, name: task.name })),
+    ...(plain?.rows ?? []).filter((r) => r.external).map((r) => ({ task: ctx.findTask(r.key)?.task, name: r.label })).filter((e) => e.task),
+  ], targetId, (id) => {
+    ctx.setProjectTarget(project.id, id);
+    ctx.render();
+  }, 'What drives');
   const held = heldEdit();
 
   const toolbar = h('div', { class: 'toolbar' },
@@ -223,6 +298,9 @@ export function renderGanttView(view, project) {
       options.critical = v;
       ctx.render();
     }) : null,
+    // On a phone the toolbar has no room to spare, so the picker shows there once a target is
+    // picked with the panel's "Show what drives this".
+    project && (!mobile || targetId) ? projectPicker() : null,
     // Each phase's own critical path (FEAT-006), on by default (D-039).
     project ? checkbox('Phase paths', options.phases, (v) => {
       options.phases = v;
@@ -273,6 +351,7 @@ export function renderGanttView(view, project) {
         subtitle: subtitleFor(project),
         today: ctx.data.today,
         showCritical,
+        drivesLabel,
         showPhases,
         showBaseline,
         showConflicts,
@@ -293,7 +372,8 @@ export function renderGanttView(view, project) {
 
   const scroller = h('div', { class: 'chart-scroll', 'data-scroll-key': `gantt:${project?.id ?? 'all'}:${zoom}` });
   const legendColor = project ? colorFn(project.color) : colorFn('blue');
-  view.append(toolbar, ganttLegend(pal, legendColor, showCritical, showBaseline, links.some((l) => l.cross), showConflicts && rows.some((r) => r.conflict), holidays.length > 0, showPhases ? phasesIn(rows) : []), scroller);
+  const drivesKey = drives ? { label: drivesLabel, spare: rows.some((r) => r.spare), faded: rows.some((r) => r.faded) } : null;
+  view.append(toolbar, ganttLegend(pal, legendColor, showCritical, showBaseline, links.some((l) => l.cross), showConflicts && rows.some((r) => r.conflict), holidays.length > 0, showPhases ? phasesIn(rows) : [], drivesKey), scroller);
 
   const layout = layoutGantt({
     rows,
@@ -306,6 +386,7 @@ export function renderGanttView(view, project) {
     showPoc: !mobile,
     showWbs: !mobile,
     showCritical,
+    drivesLabel,
     showPhases,
     showBaseline,
     showConflicts,
@@ -398,6 +479,12 @@ function mountGantt(scroller, layout, pal, rows, held, project) {
     }
     const key = event.target.closest?.('[data-task]')?.getAttribute('data-task');
     if (!key) return;
+    // Shift-click on a task: show what drives it (D-095), as the panel's button does.
+    if (event.shiftKey && !key.includes(':') && ctx.findTask(key)) {
+      hideTip();
+      ctx.showDrivers(key);
+      return;
+    }
     if (key.startsWith('paths:')) {
       const id = key.slice(6);
       if (ctx.keptPaths.has(id)) ctx.keptPaths.delete(id);

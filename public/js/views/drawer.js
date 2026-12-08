@@ -197,7 +197,21 @@ function buildDrawer({ project, task }) {
     healthPill(c.health),
     c.critical ? h('span', { class: 'pill bad' }, '! Critical path') : null,
     c.float < 0 && !done ? h('span', { class: 'pill bad' }, `${plural(-c.float, dayName)} behind`) : null,
-    !c.critical && !done && c.float > 0 ? h('span', { class: 'pill' }, `${plural(c.float, dayName)} of float`) : null);
+    !c.critical && !done && c.float > 0 ? h('span', { class: 'pill' }, `${plural(c.float, dayName)} of float`) : null,
+    // What drives this task's or phase's finish, on the Gantt (TASK-011, D-095).
+    ctx.shownTarget() === task.id
+      ? h('button', {
+        class: 'btn', type: 'button', 'data-action': 'drives', title: 'Stop showing what drives it on the Gantt',
+        onclick: () => {
+          if (ctx.route.projectId) ctx.setProjectTarget(ctx.route.projectId, null);
+          else ctx.portfolioTarget = null;
+          ctx.render();
+        },
+      }, 'Stop showing what drives this')
+      : h('button', {
+        class: 'btn', type: 'button', 'data-action': 'drives', title: 'Show on the Gantt the tasks that could move its finish',
+        onclick: () => ctx.showDrivers(task.id),
+      }, 'Show what drives this'));
 
   const options = h('div', { class: 'stack', style: { gap: '8px' } },
     summary ? null : h('label', { class: 'check' },

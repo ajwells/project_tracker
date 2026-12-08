@@ -29,18 +29,21 @@ const storage = {
 };
 
 const LINK_CHOICES = ['none', 'cross', 'all'];
-// Whole portfolio ('portfolio') joins these with "what drives a target" (TASK-011).
-const PATH_CHOICES = ['off', 'each'];
+// Whole portfolio ('portfolio') is what drives a target you pick (TASK-011).
+const PATH_CHOICES = ['off', 'each', 'portfolio'];
 
 const LINKED_PLACES = 'tracker.linkedRows';
-const readPlaces = () => {
+const PROJECT_TARGETS = 'tracker.projectTargets';
+// An object kept in this browser under `key`, or {} when it's missing or unreadable.
+const readObject = (key) => {
   try {
-    const all = JSON.parse(storage.get(LINKED_PLACES, '{}'));
+    const all = JSON.parse(storage.get(key, '{}'));
     return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
   } catch {
     return {};
   }
 };
+const readPlaces = () => readObject(LINKED_PLACES);
 
 // A set kept in this browser under `key`, saved on every change.
 class StoredSet extends Set {
@@ -135,6 +138,44 @@ export const ctx = {
   },
   set portfolioPath(value) {
     storage.set('tracker.portfolioPath', PATH_CHOICES.includes(value) ? value : null);
+  },
+  // The task or phase whose drivers Whole portfolio shows (TASK-011, D-084, D-096), by id.
+  // Kept in this browser (D-110); null when none is picked.
+  get portfolioTarget() {
+    return storage.get('tracker.portfolioTarget', null) || null;
+  },
+  set portfolioTarget(id) {
+    storage.set('tracker.portfolioTarget', typeof id === 'string' && id ? id : null);
+  },
+  // The same on a project's own chart (D-098), one per project, kept in this browser.
+  projectTarget(projectId) {
+    const id = readObject(PROJECT_TARGETS)[projectId];
+    return typeof id === 'string' && id ? id : null;
+  },
+  setProjectTarget(projectId, id) {
+    const all = readObject(PROJECT_TARGETS);
+    if (id) all[projectId] = id;
+    else delete all[projectId];
+    storage.set(PROJECT_TARGETS, Object.keys(all).length ? JSON.stringify(all) : null);
+  },
+  // "Show what drives this" (D-095): on a project's pages, that project's chart shows it;
+  // anywhere else, All projects' Whole portfolio does. Opens that Gantt.
+  showDrivers(id) {
+    const projectId = ctx.route.projectId;
+    if (projectId && ctx.project(projectId)) {
+      ctx.setProjectTarget(projectId, id);
+      ctx.go(`#/p/${projectId}/gantt`);
+    } else {
+      ctx.portfolioTarget = id;
+      ctx.portfolioPath = 'portfolio';
+      ctx.go('#/portfolio/gantt');
+    }
+  },
+  // The target shown where the page is now: a project's chart or All projects' Whole portfolio.
+  shownTarget() {
+    const projectId = ctx.route.projectId;
+    if (projectId) return ctx.projectTarget(projectId);
+    return ctx.portfolioPath === 'portfolio' ? ctx.portfolioTarget : null;
   },
 
   // Where other projects' tasks were dragged on a project's Gantt (FEAT-012), as

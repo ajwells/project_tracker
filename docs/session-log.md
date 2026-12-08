@@ -492,3 +492,13 @@ The user asked for the built static page to be added to the repo. This reverses 
 - Rebuilt `dist/project-tracker.html` from `23baf18` (795 KB, 23 modules), took `dist/` out of `.gitignore`, and staged both.
 - **Keeping it current:** nothing rebuilds it on commit. A pre-commit hook or a test comparing a fresh build to the committed file would catch it falling behind; neither was added.
 - Not retested: the build is unchanged since `browser-tests/static.test.js` last passed, and the file wasn't opened.
+
+## Session of 2026-12-08: what drives a target (TASK-011, part of FEAT-014)
+
+Whole portfolio on All projects' Critical path control, and a What drives box on a project's own chart, show what drives a task or phase you pick.
+
+- **Scheduler:** `computeSchedule(projects, today, { target, within })` returns `drives: { target, finish, spare }`. It runs the same steps as a phase's path (`settle`) over the target's leaves and every leaf that pushes them, in any project; `within` limits that to a project's own tasks and the linked rows on its chart (D-105). A feeding task that no counted link limits (through a completed task, or held for good by a summary's other subtask) is found by running the pass from two far-off finishes and leaving out what differs: those can't move the target (D-131, proposed). Spare days are in each task's own unit; a summary takes its least.
+- **Client:** `public/js/drives.js` works it out from `ctx.data` per target, once per data copy, so server storage needs nothing new. Picks are kept in this browser: `tracker.portfolioTarget` and `tracker.projectTargets`.
+- **Drawing:** red for no spare (and the target), "Nd spare" past the bar, faded in lighter colors (not transparency, so PowerPoint keeps it). Legend names the red "Drives X". On a project's chart the target's path replaces the critical and phase paths while picked (D-129, proposed).
+- **Tests:** `test/drives.test.js`, brute force like `critical-path.test.js` on 870 random plans (5 kinds, and phased plans), two targets each; `browser-tests/portfolio-drives.test.js`.
+- **Not checked:** firm leads. The new brute force uses the standard definition; with firm leads on its checker counts a firm conflict shrinking as a change, and BUG-017's case 2 (firm leads) is still open, so spare days in plans with firm leads can be off.
