@@ -116,6 +116,7 @@ Older open items (security, `PORT` checks, mixed day units in summaries and prog
 | Wrong buffer on FF or SF to a summary | Used the summary's stored duration | Uses the tightest subtask |
 | Wrong float across calendars | Backward pass guess could land short | Walks against the forward rule |
 | Float too low on SS or SF from a summary | Every subtask treated as holding the start | Skips a subtask when another holds the summary's start |
+| Too much float before a chain of linked phases (BUG-017, 2026-12-08). Multi-phase plans only, about 1 task in 2,000 | The rule above let one subtask slip while another held its phase's start, but a slip from outside the phase, through a link on the phase, moves all of its subtasks together | Each settle keeps the latest start a start-based link allows a phase (`starts` in `backwardFrom`). A predecessor from outside a phase slips only while one of the phase's subtasks still starts by then (`heldUntil` with `outside`). `test/critical-path.test.js` now also slips every task of 200 random plans with 2 to 4 phases per project |
 | Clicks lost while editing a task | Panel rebuilt mid-click | `morph()` updates in place |
 | Fields stale, then jumping | Redraw deferred while a field had focus | No deferred redraw, except while the pointer is pressed |
 | Earlier edit undone (same-tick stale data) | Handlers held old data | `listen()` dispatcher always uses the latest handler |

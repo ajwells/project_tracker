@@ -362,20 +362,22 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   // one of `holders` still starts by `bound`; Infinity if one that it can't push does.
   // The dates never change, so the same question always has the same answer: the
   // firm-lead loop and the phase passes ask many of them again. `group` names the holders.
+  // With `outside`, `leaf` isn't one of the summary's subtasks but feeds them from outside
+  // (BUG-017): it never holds the start itself, so it is measured from its own start.
   const heldCache = new Map();
-  const heldUntil = (leaf, holders, group, bound, cap) => {
+  const heldUntil = (leaf, holders, group, bound, cap, outside = false) => {
     let at = heldCache;
     for (const k of [group, leaf, bound]) {
       if (!at.has(k)) at.set(k, new Map());
       at = at.get(k);
     }
-    if (!at.has(cap)) at.set(cap, findHeldUntil(leaf, holders, bound, cap));
+    if (!at.has(cap)) at.set(cap, findHeldUntil(leaf, holders, bound, cap, outside));
     return at.get(cap);
   };
-  const findHeldUntil = (leaf, holders, bound, cap) => {
+  const findHeldUntil = (leaf, holders, bound, cap, outside) => {
     // One it can't push holds for good: by `bound`, or by its own start, as then it isn't
     // the first subtask and never becomes it by slipping.
-    const settled = Math.max(bound, dates.get(leaf).start);
+    const settled = outside ? bound : Math.max(bound, dates.get(leaf).start);
     if (holders.some((h) => !pushesOn(leaf, h) && dates.get(h).start <= settled)) return Infinity;
     const pushed = holders.filter((h) => pushesOn(leaf, h) && dates.get(h).start <= bound);
     if (!pushed.length) return -Infinity;
@@ -385,7 +387,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
       const moved = slipTo(leaf, start, upTo);
       return pushed.some((h) => moved(h).start <= bound);
     };
-    const from = Math.max(bound, dates.get(leaf).start);
+    const from = outside ? dates.get(leaf).start : Math.max(bound, dates.get(leaf).start);
     if (cap <= from || !held(from)) return from;
     if (held(cap)) return cap;
     // Holders only move later as it slips, so the last day still held is found by halving
@@ -416,7 +418,9 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   // whose late finish or hold this lowers.
   // `hold` is each task's last finish before any of its links asks for more than it does
   // now: the same as its late finish unless a link is already broken (BUG-002).
-  const backwardFrom = (id, late, hold, moved) => {
+  // `starts` keeps, for each summary that a start-based link leaves while one of its
+  // subtasks holds the summary's start for the others, the latest start that link allows.
+  const backwardFrom = (id, late, hold, moved, starts) => {
     if (isSummary(id) || !late.has(id)) return;
     const { project, task } = byId.get(id);
     const d = dates.get(id);
@@ -447,9 +451,18 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           // pushes that subtask past it (BUG-001).
           if (holders.length) {
             const { clock: pc, span: ps } = predShape;
-            const until = heldUntil(leaf, holders, dep.taskId, pc.add(limit, -ps), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
-            if (until === Infinity) continue;
-            if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
+            const bound = pc.add(limit, -ps);
+            // What feeds the summary's subtasks is measured against this start too (BUG-017).
+            if (!starts.has(dep.taskId) || bound < starts.get(dep.taskId)) {
+              starts.set(dep.taskId, bound);
+              for (const l of predLeaves) if (late.has(l)) moved(l);
+            }
+            const until = heldUntil(leaf, holders, dep.taskId, bound, late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity);
+            // Held for good: this link never limits it, though a summary above `id` may.
+            if (until === Infinity) {
+              limit = Infinity;
+              held = Infinity;
+            } else if (until > -Infinity) limit = Math.max(limit, pc.add(until, ps));
           }
         } else {
           // A summary finishes with its last subtask, so this one can't affect the link
@@ -458,6 +471,19 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
           const others = holders.map((l) => dates.get(l).end);
           if (others.length) limit = Math.max(limit, Math.max(...others));
           if (others.length) held = Math.max(held, Math.max(...others));
+        }
+        // The rule above lets a subtask slip while another holds its summary's start. But a
+        // slip that reaches the summary from outside, through a link on the summary or into
+        // each subtask, moves them all together, and none is left holding. So a predecessor
+        // from outside a summary above `id` can slip only while one of the summary's
+        // subtasks still starts by the latest start kept for it (BUG-017).
+        for (let s = parentOf(id); s; s = parentOf(s)) {
+          if (!starts.has(s)) continue;
+          const subtasks = leavesOf(s);
+          if (subtasks.includes(leaf)) continue;
+          const { clock: pc, span: ps } = predShape;
+          const until = heldUntil(leaf, subtasks, s, starts.get(s), late.has(leaf) ? pc.add(late.get(leaf), -ps) : -Infinity, true);
+          if (until !== Infinity && until > -Infinity) limit = Math.min(limit, pc.add(until, ps));
         }
         if (late.has(leaf) && limit < late.get(leaf)) {
           late.set(leaf, limit);
@@ -525,6 +551,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
   const settle = (late) => {
     // Starts where late does (its project's finish, or its phase's); only links lower it.
     const hold = new Map(late);
+    const starts = new Map();
     const heap = [];
     const queued = new Set();
     const moved = (id) => {
@@ -571,7 +598,7 @@ export function computeSchedule(projects, todayIso, { firmLeads = true } = {}) {
     const budget = late.size * (1 + 2 * (highest - lowest + 4 * longestLag + 30));
     for (let steps = 0; heap.length && steps < budget; steps++) {
       const id = next();
-      backwardFrom(id, late, hold, moved);
+      backwardFrom(id, late, hold, moved, starts);
       for (const link of firmLinksAt.get(id) ?? []) holdFirmLead(link, late, moved);
     }
   };
