@@ -27,3 +27,4 @@ From round FEAT-012-plan:
 - 2026-12-07 19:20 Claude read round 2 (next to its task, one row, exports keep the place: D-077 to D-079) and ran round 3: FEAT-012-discover-3.html
 - 2026-12-07 17:47 Claude read round 3 (a ↺ per moved row, it follows the task it was dropped under: D-091, D-092); you picked Propose the plan: FEAT-012-plan.html
 - 2026-12-07 17:50 planned through round FEAT-012-plan (you approved the plan): area charts, 6 build line(s) as its checklist
+- 2026-12-08 07:55 you pressed Start
