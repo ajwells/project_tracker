@@ -8,6 +8,7 @@ created: 2026-12-07
 round: FEAT-013-plan.html
 area: charts
 rank: 2
+queued: after FEAT-012
 ---
 
 ## What gets built

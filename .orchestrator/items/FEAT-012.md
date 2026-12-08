@@ -8,6 +8,8 @@ created: 2026-12-07
 round: FEAT-012-plan.html
 area: charts
 rank: 1
+branch: item/FEAT-012-linked-tasks-dependencies-loca
+worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\FEAT-012
 ---
 
 ## What gets built
