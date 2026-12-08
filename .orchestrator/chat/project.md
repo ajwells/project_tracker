@@ -96,3 +96,11 @@ FEAT-015 is merged into master (b9b01f1), and it's in `public/` and in `dist/pro
 Two other things that could hide it:
 - **Your app server has been running since Dec 3** (`npm start`, no watch). The page files are read fresh on each request, so FEAT-015 should show after a reload (Ctrl+F5 to be sure). But the server loaded the shared scheduler code when it started, so BUG-014 and BUG-017's fixes, and anything the server checks when saving, are still the Dec 3 versions. **Restart it** (stop `npm start` in WebStorm and start it again) to run today's code.
 - If you're opening `dist/project-tracker.html` from somewhere else, that copy may be older than today's.
+
+## you · 2026-12-08 17:51
+is it not available on the key items chart?
+
+## Claude · 2026-12-08 17:51
+Not the eye itself: by your answer in FEAT-015's round 3 (**D-099**), the eye is only in All tasks; in Key items you hide from All tasks or from the project's own chart. What *is* in Key items: anything you've hidden leaves Key items too, and the "N hidden" list with Show all is in the toolbar in both views.
+
+If you'd like the eye in Key items as well (on the rows it lists, such as milestones and linked tasks, plus phase rows if Key items should show them), use **Make it an item** on your message and I'll triage it. It would change D-099.
