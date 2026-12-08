@@ -1,0 +1,70 @@
+{
+ "kind": "feature",
+ "id": "FEAT-012",
+ "title": "linked tasks dependencies location in Gantt need to be changable (reorder tasks in gantt chart)",
+ "area": "",
+ "approved": "2026-12-07 17:49",
+ "page": "FEAT-012-plan.html",
+ "label": "FEAT-012 · Plan: linked tasks sit by their task, and can be moved",
+ "heard": [
+  "On a project's own Gantt, the \"Project › Task\" rows from other projects stop piling up at the end. Each sits next to the task it links with, and you can drag it somewhere else.",
+  "A dragged place is kept in this browser and follows the task it was dropped under; a ↺ beside the row puts it back. PNG and PowerPoint exports of the Gantt keep the places. The Timeline is unchanged.",
+  "My calls (flag if wrong): moving a linked row only changes where it's drawn, never its project, links or dates; your own tasks keep their saved order as now; one piece of work in the charts area."
+ ],
+ "decisions": [
+  {
+   "text": "On a project's own Gantt every row can be moved, including linked tasks from other projects",
+   "ref": "D-064"
+  },
+  {
+   "text": "A linked row is placed by itself, and you can drag it somewhere else",
+   "ref": "D-065"
+  },
+  {
+   "text": "By itself it sits right next to its task: above a task that waits on it, below a task it waits on",
+   "ref": "D-077"
+  },
+  {
+   "text": "A linked task that links with several of yours gets one row, next to the first of them",
+   "ref": "D-078"
+  },
+  {
+   "text": "A dragged place is kept in this browser only",
+   "ref": "D-066"
+  },
+  {
+   "text": "PNG and PowerPoint exports of the Gantt keep the places; the Timeline doesn't change",
+   "ref": "D-066, D-079"
+  },
+  {
+   "text": "A small ↺ beside each moved row puts it back where it goes by itself",
+   "ref": "D-091"
+  },
+  {
+   "text": "A dragged row stays right below the task it was dropped under, wherever that task moves; if that task goes, the row goes back to its own place",
+   "ref": "D-092"
+  }
+ ],
+ "example": {
+  "title": "The result: linked rows by their tasks, one moved by hand",
+  "html": "<svg viewBox=\"0 0 860 250\" style=\"width:100%;max-width:860px\">\n  <text x=\"20\" y=\"18\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">A PROJECT'S GANTT, AFTER</text>\n  <line x1=\"250\" y1=\"26\" x2=\"250\" y2=\"240\" stroke=\"currentColor\" stroke-opacity=\".15\"/>\n  <text x=\"20\" y=\"46\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Phase 1 · Design</text>\n  \n  <rect x=\"270\" y=\"36\" width=\"200\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n  <text x=\"34\" y=\"72\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Drawings</text>\n  \n  <rect x=\"270\" y=\"62\" width=\"90\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n  <text x=\"20\" y=\"98\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.8\">CSP V3 › Crane</text>\n  \n  <rect x=\"330\" y=\"88\" width=\"60\" height=\"14\" rx=\"4\" fill=\"none\" stroke=\"#6b8fd6\" stroke-dasharray=\"4 3\"/>\n  <text x=\"398\" y=\"98\" font-size=\"11\" fill=\"#e0a040\">by itself: right above the task that waits on it</text>\n  <text x=\"34\" y=\"124\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Review</text>\n  \n  <rect x=\"400\" y=\"114\" width=\"70\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n  <text x=\"20\" y=\"150\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Phase 2 · Build</text>\n  \n  <rect x=\"480\" y=\"140\" width=\"300\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n  <text x=\"34\" y=\"176\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Assembly</text>\n  \n  <rect x=\"480\" y=\"166\" width=\"220\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n  <text x=\"20\" y=\"202\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.8\">Ops › Site permit</text>\n  <text x=\"232\" y=\"202\" font-size=\"13\" fill=\"#e0a040\">↺</text>\n  <rect x=\"560\" y=\"192\" width=\"50\" height=\"14\" rx=\"4\" fill=\"none\" stroke=\"#6b8fd6\" stroke-dasharray=\"4 3\"/>\n  <text x=\"618\" y=\"202\" font-size=\"11\" fill=\"#e0a040\">dragged here by you; ↺ puts it back</text>\n  <text x=\"34\" y=\"228\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Commissioning</text>\n  \n  <rect x=\"700\" y=\"218\" width=\"80\" height=\"14\" rx=\"4\" fill=\"#6b8fd6\" stroke=\"#6b8fd6\" />\n  \n</svg>"
+ },
+ "lines": [
+  "FEAT-012 is planned in the charts area as one piece of work"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-012",
+   "title": "Linked tasks sit by their task on a project's Gantt, and can be moved",
+   "area": "charts",
+   "checklist": [
+    "Placement: each other-project row goes right above the first task that waits on it, or right below the first task it waits on (chart/gantt.js projectRows); logic tests",
+    "Drag: the names-column drag (reorder.js) also takes linked rows; dropping one stores \"below task X\" for this project in this browser, and saves nothing to the project",
+    "Kept places follow task X when your tasks are reordered; if X is deleted or hidden, the row goes back to its own place",
+    "A ↺ beside each moved linked row puts it back",
+    "Arrows follow the rows; PNG and PowerPoint exports draw the same order",
+    "Browser tests: a linked row lands by its task, drag and reload keeps it, reorder your tasks and it follows, ↺, an export; dist rebuilt"
+   ]
+  }
+ ]
+}

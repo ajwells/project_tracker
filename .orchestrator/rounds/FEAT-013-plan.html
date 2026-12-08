@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project Tracker · FEAT-013 · FEAT-013 · Plan: drag to link two tasks on the Gantt</title>
+<title>Project Orchestrator round</title>
 <link rel="icon" id="fav" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%222%22 y=%222%22 width=%2228%22 height=%2228%22 rx=%227%22 fill=%22%237c8cff%22/%3E%3Crect x=%228%22 y=%229%22 width=%2216%22 height=%223%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3Crect x=%228%22 y=%2215%22 width=%2211%22 height=%223%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3Crect x=%228%22 y=%2221%22 width=%2214%22 height=%223%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3C/svg%3E">   <!-- FEAT-027 -->
 <style>
   :root {
@@ -369,75 +369,133 @@
 
 <script>
 /* ---- ROUND DATA: Claude writes this part each round ---- */
-const EXAMPLE = `<svg viewBox="0 0 860 210" style="width:100%;max-width:860px">
-  <text x="20" y="18" font-size="11" font-weight="600" fill="currentColor" opacity=".7">DRAG FROM THE DOT, DROP ON THE NEXT TASK</text>
-  <line x1="200" y1="26" x2="200" y2="170" stroke="currentColor" stroke-opacity=".15"/>
-  <text x="20" y="48" font-size="12" fill="currentColor">Drawings</text>
-  <rect x="220" y="36" width="160" height="16" rx="4" fill="#6b8fd6"/>
-  <circle cx="392" cy="44" r="5" fill="#e0a040"/>
-  <text x="404" y="40" font-size="11" fill="#e0a040">dot shows on the bar you point at</text>
-  <text x="20" y="82" font-size="12" fill="currentColor">Review</text>
-  <rect x="300" y="70" width="110" height="16" rx="4" fill="#6b8fd6" opacity=".35"/>
-  <rect x="392" y="70" width="110" height="16" rx="4" fill="none" stroke="#e0a040" stroke-dasharray="4 3"/>
-  <text x="512" y="82" font-size="11" fill="#e0a040">preview: moves 3 days later · <tspan fill="#6b8fd6">Apply</tspan> · Cancel</text>
-  <path d="M392 44 C 392 60, 380 62, 392 70" fill="none" stroke="#e0a040" stroke-width="1.5"/>
-  <text x="20" y="116" font-size="12" fill="currentColor" opacity=".45">Permits</text>
-  <rect x="440" y="104" width="90" height="16" rx="4" fill="#6b8fd6" opacity=".3"/>
-  <text x="540" y="116" font-size="11" fill="currentColor" opacity=".55">already after Drawings: doesn't light up</text>
-  <rect x="220" y="140" width="330" height="26" rx="6" fill="currentColor" fill-opacity=".07"/>
-  <text x="232" y="157" font-size="12" fill="currentColor">Linked: Review after Drawings (FS 0) · <tspan fill="#6b8fd6">Edit</tspan></text>
-  <text x="20" y="196" font-size="11" fill="currentColor" opacity=".6">Onto a phase, the whole phase waits; from a phase's dot, the next task waits for the whole phase. Into another project: the note names it.</text>
-</svg>`;
-
 const ROUND = {
-  id: "FEAT-013-plan",
-  project: "Project Tracker · FEAT-013",
-  label: "FEAT-013 · Plan: drag to link two tasks on the Gantt",
-  timeline: { stages: [
-    { name: "Discover", note: "what & why", rounds: [
-      { id: "FEAT-013-discover", page: "FEAT-013-discover.html", topic: "A quick FS 0 link on the Gantt" },
-      { id: "FEAT-013-discover-2", page: "FEAT-013-discover-2.html", topic: "Phases, bad drops and after the drop" },
-      { id: "FEAT-013-discover-3", page: "FEAT-013-discover-3.html", topic: "When the dot shows, and links into other projects" }] },
-    { name: "Plan", note: "you approve it", rounds: [{ id: "FEAT-013-plan", page: "FEAT-013-plan.html", topic: "The plan" }] } ] },
-  playback: {
-    title: "What I heard across three rounds",
-    items: [
-      "Point at a bar and a small dot shows just past its right end. Drag it onto the task that follows to make a finish-to-start link with no gap (FS 0).",
-      "If the link would move tasks you see where they go and press Apply, as when dragging a bar. Tasks that can't take the link don't light up while you drag.",
-      "It works on a project's own Gantt, on the other projects' rows there, and on the All projects Gantt, phases included. A link into another project is just made; the note names that project.",
-      "My calls (flag if wrong): mouse only, like dragging bars; other link types and lags are set afterwards with Edit in the panel; one piece of work in the charts area, after FEAT-012 since both change the Gantt's rows."
-    ],
-    confidence: 90,
-    gaps: "None of the playback lines were ticked in any round, so the recap above rests on your answers, not on ticks."
-  },
-  questions: [],
-  thePlan: {
-    decisions: [
-      { text: "Make the link by dragging from a small dot just past the bar's right end onto the task that follows", ref: "D-067" },
-      { text: "The dot shows only on the bar you point at, as the eye in the names column does", ref: "D-093" },
-      { text: "If the link would move other tasks: show what moves and wait for Apply, like dragging a bar", ref: "D-068" },
-      { text: "Works on a project's own Gantt, onto and from the other projects' rows there, and on the All projects Gantt", ref: "D-069" },
-      { text: "Dropping onto a phase links the phase itself: the whole phase waits", ref: "D-080" },
-      { text: "Phases get a dot too: the next task waits for the whole phase", ref: "D-081" },
-      { text: "Drops that can't make a link (itself, already linked, a loop) don't light up while you drag", ref: "D-082" },
-      { text: "Afterwards a short note: \"Linked: Review after Drawings (FS 0) · Edit\"; Edit opens the task at its links", ref: "D-083" },
-      { text: "A link into another project is just made, as the panel does; the note names that project", ref: "D-094" }
-    ],
-    example: { title: "Dragging a link from Drawings onto Review", html: EXAMPLE },
-    lines: ["FEAT-013 is planned in the charts area as one piece of work, after FEAT-012"],
-    tickets: [
-      { id: "FEAT-013", title: "Drag from a bar's dot to link two tasks (FS 0)", area: "charts", checklist: [
-        "Dot: shown just past the right end of the bar or phase you point at, on a project's Gantt, its other-project rows, and All projects",
-        "Drag: a line follows the mouse; only tasks that can take the link light up (not itself, not already linked from it, no loop), using the same check as the panel",
-        "Drop: adds an FS 0 link on the task or phase dropped on (as drawer.js does); if tasks would move, the bar-drag preview with Apply / Cancel",
-        "Note: \"Linked: B after A (FS 0) · Edit\", naming the other project when there is one; Edit opens the panel at its links",
-        "Both storage modes save the link as the panel does; logic tests for the valid-target check",
-        "Browser tests: link two tasks, onto and from a phase, a bad drop, a drop that moves tasks then Apply and Cancel, a link into another project on All projects; dist rebuilt"
-      ] }
+ "id": "FEAT-013-plan",
+ "project": "Project Tracker · FEAT-013",
+ "label": "FEAT-013 · Plan: drag to link two tasks on the Gantt",
+ "timeline": {
+  "stages": [
+   {
+    "name": "Discover",
+    "note": "what & why",
+    "rounds": [
+     {
+      "id": "FEAT-013-discover",
+      "page": "FEAT-013-discover.html",
+      "topic": "A quick FS 0 link on the Gantt"
+     },
+     {
+      "id": "FEAT-013-discover-2",
+      "page": "FEAT-013-discover-2.html",
+      "topic": "Phases, bad drops and after the drop"
+     },
+     {
+      "id": "FEAT-013-discover-3",
+      "page": "FEAT-013-discover-3.html",
+      "topic": "When the dot shows, and links into other projects"
+     }
     ]
+   },
+   {
+    "name": "Plan",
+    "note": "you approve it",
+    "rounds": [
+     {
+      "id": "FEAT-013-plan",
+      "page": "FEAT-013-plan.html",
+      "topic": "The plan"
+     }
+    ]
+   }
+  ]
+ },
+ "playback": {
+  "title": "What I heard across three rounds",
+  "items": [
+   "Point at a bar and a small dot shows just past its right end. Drag it onto the task that follows to make a finish-to-start link with no gap (FS 0).",
+   "If the link would move tasks you see where they go and press Apply, as when dragging a bar. Tasks that can't take the link don't light up while you drag.",
+   "It works on a project's own Gantt, on the other projects' rows there, and on the All projects Gantt, phases included. A link into another project is just made; the note names that project.",
+   "My calls (flag if wrong): mouse only, like dragging bars; other link types and lags are set afterwards with Edit in the panel; one piece of work in the charts area, after FEAT-012 since both change the Gantt's rows."
+  ],
+  "confidence": 90,
+  "gaps": "None of the playback lines were ticked in any round, so the recap above rests on your answers, not on ticks."
+ },
+ "questions": [],
+ "thePlan": {
+  "decisions": [
+   {
+    "text": "Make the link by dragging from a small dot just past the bar's right end onto the task that follows",
+    "ref": "D-067"
+   },
+   {
+    "text": "The dot shows only on the bar you point at, as the eye in the names column does",
+    "ref": "D-093"
+   },
+   {
+    "text": "If the link would move other tasks: show what moves and wait for Apply, like dragging a bar",
+    "ref": "D-068"
+   },
+   {
+    "text": "Works on a project's own Gantt, onto and from the other projects' rows there, and on the All projects Gantt",
+    "ref": "D-069"
+   },
+   {
+    "text": "Dropping onto a phase links the phase itself: the whole phase waits",
+    "ref": "D-080"
+   },
+   {
+    "text": "Phases get a dot too: the next task waits for the whole phase",
+    "ref": "D-081"
+   },
+   {
+    "text": "Drops that can't make a link (itself, already linked, a loop) don't light up while you drag",
+    "ref": "D-082"
+   },
+   {
+    "text": "Afterwards a short note: \"Linked: Review after Drawings (FS 0) · Edit\"; Edit opens the task at its links",
+    "ref": "D-083"
+   },
+   {
+    "text": "A link into another project is just made, as the panel does; the note names that project",
+    "ref": "D-094"
+   }
+  ],
+  "example": {
+   "title": "Dragging a link from Drawings onto Review",
+   "html": "<svg viewBox=\"0 0 860 210\" style=\"width:100%;max-width:860px\">\n  <text x=\"20\" y=\"18\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">DRAG FROM THE DOT, DROP ON THE NEXT TASK</text>\n  <line x1=\"200\" y1=\"26\" x2=\"200\" y2=\"170\" stroke=\"currentColor\" stroke-opacity=\".15\"/>\n  <text x=\"20\" y=\"48\" font-size=\"12\" fill=\"currentColor\">Drawings</text>\n  <rect x=\"220\" y=\"36\" width=\"160\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\"/>\n  <circle cx=\"392\" cy=\"44\" r=\"5\" fill=\"#e0a040\"/>\n  <text x=\"404\" y=\"40\" font-size=\"11\" fill=\"#e0a040\">dot shows on the bar you point at</text>\n  <text x=\"20\" y=\"82\" font-size=\"12\" fill=\"currentColor\">Review</text>\n  <rect x=\"300\" y=\"70\" width=\"110\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\" opacity=\".35\"/>\n  <rect x=\"392\" y=\"70\" width=\"110\" height=\"16\" rx=\"4\" fill=\"none\" stroke=\"#e0a040\" stroke-dasharray=\"4 3\"/>\n  <text x=\"512\" y=\"82\" font-size=\"11\" fill=\"#e0a040\">preview: moves 3 days later · <tspan fill=\"#6b8fd6\">Apply</tspan> · Cancel</text>\n  <path d=\"M392 44 C 392 60, 380 62, 392 70\" fill=\"none\" stroke=\"#e0a040\" stroke-width=\"1.5\"/>\n  <text x=\"20\" y=\"116\" font-size=\"12\" fill=\"currentColor\" opacity=\".45\">Permits</text>\n  <rect x=\"440\" y=\"104\" width=\"90\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\" opacity=\".3\"/>\n  <text x=\"540\" y=\"116\" font-size=\"11\" fill=\"currentColor\" opacity=\".55\">already after Drawings: doesn't light up</text>\n  <rect x=\"220\" y=\"140\" width=\"330\" height=\"26\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".07\"/>\n  <text x=\"232\" y=\"157\" font-size=\"12\" fill=\"currentColor\">Linked: Review after Drawings (FS 0) · <tspan fill=\"#6b8fd6\">Edit</tspan></text>\n  <text x=\"20\" y=\"196\" font-size=\"11\" fill=\"currentColor\" opacity=\".6\">Onto a phase, the whole phase waits; from a phase's dot, the next task waits for the whole phase. Into another project: the note names it.</text>\n</svg>"
   },
-  nextOptions: [["change", "Change something", "Say what in the note; I make a revised plan page."], ["approve", "Approve the plan", "Applied at once."]],
-  missed: "What would you change?"
+  "lines": [
+   "FEAT-013 is planned in the charts area as one piece of work, after FEAT-012"
+  ],
+  "tickets": [
+   {
+    "id": "FEAT-013",
+    "title": "Drag from a bar's dot to link two tasks (FS 0)",
+    "area": "charts",
+    "checklist": [
+     "Dot: shown just past the right end of the bar or phase you point at, on a project's Gantt, its other-project rows, and All projects",
+     "Drag: a line follows the mouse; only tasks that can take the link light up (not itself, not already linked from it, no loop), using the same check as the panel",
+     "Drop: adds an FS 0 link on the task or phase dropped on (as drawer.js does); if tasks would move, the bar-drag preview with Apply / Cancel",
+     "Note: \"Linked: B after A (FS 0) · Edit\", naming the other project when there is one; Edit opens the panel at its links",
+     "Both storage modes save the link as the panel does; logic tests for the valid-target check",
+     "Browser tests: link two tasks, onto and from a phase, a bad drop, a drop that moves tasks then Apply and Cancel, a link into another project on All projects; dist rebuilt"
+    ]
+   }
+  ]
+ },
+ "nextOptions": [
+  [
+   "change",
+   "Change something",
+   "Say what in the note; I make a revised plan page."
+  ],
+  [
+   "approve",
+   "Approve the plan",
+   "Applied at once."
+  ]
+ ],
+ "missed": "What would you change?"
 };
 
 /* ---- generic round renderer ---- */

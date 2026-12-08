@@ -1,0 +1,26 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q1": [
+      "search"
+    ],
+    "q2": [
+      "rows"
+    ],
+    "q3": [
+      "spare"
+    ]
+  },
+  "next": "plan",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {},
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {},
+  "picked": true
+}
