@@ -5,7 +5,7 @@ title: Hide phases on project charts
 status: inbox
 source: you
 created: 2026-12-07
-round: FEAT-015-discover-3.html
+round: FEAT-015-plan.html
 suggest_area: charts
 suggest_priority: low
 suggest_type: feature
@@ -20,3 +20,4 @@ suggest_why: Hiding on a project's charts (charts area: gantt.js, views/charts.j
 - 2026-12-07 17:48 Claude ran a discovery round: FEAT-015-discover.html (does TASK-007 cover it; saved hides, bar-only hide, All projects)
 - 2026-12-07 19:10 Claude read round 1 (the ask is hiding phases on All projects; phase hides take its tasks; kept in this browser: D-074 to D-076) and ran round 2: FEAT-015-discover-2.html
 - 2026-12-07 17:46 Claude read round 2 (shared hides, real project dates, Gantt/Timeline/exports, kept after reload: D-087 to D-090) and ran round 3: FEAT-015-discover-3.html
+- 2026-12-07 22:01 Claude read round 3 (the same eye in All tasks, one "N hidden" in the toolbar: D-099, D-100); you picked Propose the plan: FEAT-015-plan.html
