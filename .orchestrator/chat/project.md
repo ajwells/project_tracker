@@ -82,3 +82,17 @@ queued tasks should start after the task finished not after it merges
 Agreed, and that's how the queue runs: the next queued build starts as soon as the one before it is **done** (in review), not when you merge it. So FEAT-013 starts the moment FEAT-012 reaches review, then FEAT-015, TASK-009 and TASK-010, each when the one before reaches review. My earlier "starts after it" meant that.
 
 The one exception is TASK-011: its plan says to wait for BUG-017, because it draws the same float. There "after" means after BUG-017 is fixed and merged, since an unmerged fix wouldn't be in TASK-011's branch. I asked about that in TASK-011's chat.
+
+## you · 2026-12-08 17:50
+where is FEAT 15 it doesn't appear to be in the most recent version
+
+## Claude · 2026-12-08 17:50
+FEAT-015 is merged into master (b9b01f1), and it's in `public/` and in `dist/project-tracker.html` (rebuilt 17:40). Where to find it:
+
+- **Go to All projects → Gantt, and set Detail to "All tasks".** The eye only shows there (D-099). In Key items, the default, there's no eye, so it can look as if nothing changed.
+- Point at a phase row's name: the eye appears at the right of the name. Hide it, and "1 hidden" appears in the toolbar with Show all.
+- Hides now also last after a reload, on a project's own chart too.
+
+Two other things that could hide it:
+- **Your app server has been running since Dec 3** (`npm start`, no watch). The page files are read fresh on each request, so FEAT-015 should show after a reload (Ctrl+F5 to be sure). But the server loaded the shared scheduler code when it started, so BUG-014 and BUG-017's fixes, and anything the server checks when saving, are still the Dec 3 versions. **Restart it** (stop `npm start` in WebStorm and start it again) to run today's code.
+- If you're opening `dist/project-tracker.html` from somewhere else, that copy may be older than today's.
