@@ -2,10 +2,9 @@
 id: TASK-010
 type: task
 title: Critical paths on All projects
-status: done
+status: verified
 area: charts
 part_of: FEAT-014
-rank: 4
 source: plan:FEAT-014
 created: 2026-12-08
 seed: plan:FEAT-014:Critical paths on All projects: the Critical path control (Off · Each project · Whole portfolio) on All projects, Each project draws every project's own path; phase paths shown for the project row you point at, its "paths" mark keeps them on, exports show the kept ones; Key items adds the path's tasks while a path is on; browser tests for each setting, pointing and keeping phase paths, Key items; dist rebuilt
@@ -27,7 +26,7 @@ Part of FEAT-014 (show dependencies, critical paths, and critical phase paths on
 - 2026-12-08 07:57 you pressed Start (queued after FEAT-012)
 - 2026-12-08 08:25 started building (worktree, on top of TASK-009)
 - 2026-12-08 08:33 built (7754dca on item/TASK-010-critical-paths-on-all-projects, on top of TASK-009), ready for review
-
+- 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
 ## Summary
 - **Critical path: Off · Each project · Whole portfolio** sits beside Links on All projects' Gantt (`public/js/views/charts.js`, `pathChoice`). It starts on Off (proposed D-124) and is kept in this browser (`ctx.portfolioPath`, D-110).
 - **Each project** outlines every project's own critical path in red, with its arrows inside the project drawn in red even under Links: Between projects (None still draws none, proposed D-125), and adds the path's tasks to Key items (D-073). The legend gains "Critical path".
@@ -43,3 +42,4 @@ Part of FEAT-014 (show dependencies, critical paths, and critical phase paths on
 - Screenshot checked by eye (dark mode): control, red path and the paths mark sit cleanly in the toolbar and label column.
 
 **To check:** built on TASK-009's branch (Links choice), so **TASK-009 must merge first**. On All projects › Gantt: pick Critical path › Each project and see each project's critical tasks appear in Key items with red outlines and arrows; point at a project's name row (switch to All tasks to see most rows) for its phase paths, click its "paths" mark to keep them, then Copy for PowerPoint to see the kept ones in the export. Note pointing in Key items only colours rows already listed (D-126). Proposed decisions D-124, D-125, D-126 await your OK.
+- 2026-12-08 17:41 Merged into master (d5484f3); dist/ rebuilt from the merged sources; npm test 369/369 and npm run test:browser 350/350 on master after all merges; worktree and branch removed

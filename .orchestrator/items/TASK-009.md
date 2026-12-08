@@ -2,10 +2,9 @@
 id: TASK-009
 type: task
 title: Links on All projects
-status: done
+status: verified
 area: charts
 part_of: FEAT-014
-rank: 3
 source: plan:FEAT-014
 created: 2026-12-08
 seed: plan:FEAT-014:Links on All projects: a Links choice on the All projects toolbar (None, Between projects, All), Detail only chooses rows; arrows drawn for the links chosen in All tasks and Key items; exports follow; kept in this browser; browser tests for each choice and an export; dist rebuilt
@@ -23,7 +22,7 @@ Part of FEAT-014 (show dependencies, critical paths, and critical phase paths on
 - 2026-12-08 07:57 you pressed Start (queued after FEAT-012)
 - 2026-12-08 08:21 build started in its worktree (branch item/TASK-009-links-on-all-projects)
 - 2026-12-08 08:24 built on its branch (commit ec210e3), ready for review
-
+- 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
 ## Progress
 - 2026-12-08 08:21 started: reading the All projects chart code to add the Links choice
 - 2026-12-08 08:24 done: Links choice built, tests pass, dist rebuilt; proposed D-123 (starts on Between projects)
@@ -42,3 +41,4 @@ Part of FEAT-014 (show dependencies, critical paths, and critical phase paths on
 - Screenshots at 1400px and phone width: the choice sits after Detail as "Links [None | Between projects | All]"; on wide screens the toolbar now wraps "Copy for PowerPoint" to a second line.
 
 **To check:** open All projects › Gantt, switch Links between None, Between projects and All with Key items and with All tasks, reload to see it kept, and copy for PowerPoint to see the arrows follow.
+- 2026-12-08 17:41 Merged into master (753998c); dist/ rebuilt from the merged sources; npm test 369/369 and npm run test:browser 350/350 on master after all merges; worktree and branch removed

@@ -2,7 +2,7 @@
 id: FEAT-012
 type: feature
 title: linked tasks dependencies location in Gantt need to be changable (reorder tasks in gantt chart)
-status: merging
+status: verified
 source: you
 created: 2026-12-07
 round: FEAT-012-plan.html
@@ -53,3 +53,4 @@ From round FEAT-012-plan:
 - 2026-12-08 07:56 Claude started the build in worktree FEAT-012
 - 2026-12-08 08:04 Claude finished the build (e108d89): done, waiting for your review
 - 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
+- 2026-12-08 17:41 Merged into master (0b32409); dist/ rebuilt from the merged sources; npm test 369/369 and npm run test:browser 350/350 on master after all merges; worktree and branch removed

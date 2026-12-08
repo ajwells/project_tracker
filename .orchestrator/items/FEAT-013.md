@@ -2,7 +2,7 @@
 id: FEAT-013
 type: feature
 title: Quick link FS0 on Gantt chart
-status: merging
+status: verified
 source: you
 created: 2026-12-07
 round: FEAT-013-plan.html
@@ -53,3 +53,4 @@ From round FEAT-013-plan:
 - 2026-12-08 08:05 Claude started the build (branch item/FEAT-013-quick-link-fs0-on-gantt-chart, on FEAT-012)
 - 2026-12-08 08:15 Claude built it on FEAT-012 (5b6e409, dd53aef): done, ready for review; proposed D-119 to D-121
 - 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
+- 2026-12-08 17:41 Merged into master (5a5a14a); dist/ rebuilt from the merged sources; npm test 369/369 and npm run test:browser 350/350 on master after all merges; worktree and branch removed

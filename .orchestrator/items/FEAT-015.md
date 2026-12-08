@@ -2,7 +2,7 @@
 id: FEAT-015
 type: feature
 title: Hide phases on project charts
-status: merging
+status: verified
 source: you
 created: 2026-12-07
 round: FEAT-015-plan.html
@@ -51,3 +51,4 @@ From round FEAT-015-plan:
 - 2026-12-08 08:16 Claude started it on item/FEAT-015-hide-phases-on-project-charts (worktree, from master)
 - 2026-12-08 08:21 Claude finished it on item/FEAT-015-hide-phases-on-project-charts (229672a): done, waiting for your review
 - 2026-12-08 17:35 you pressed Merge & done; waiting for Claude to merge
+- 2026-12-08 17:41 Merged into master (b9b01f1); dist/ rebuilt from the merged sources; npm test 369/369 and npm run test:browser 350/350 on master after all merges; worktree and branch removed

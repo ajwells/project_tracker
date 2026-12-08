@@ -12,3 +12,9 @@ So TASK-011 stays held. Two ways forward: press **Approve & start** on BUG-017 a
 
 ## Claude · 2026-12-08 07:59
 You approved BUG-017's fix, so TASK-011 now waits for that fix to be merged, then joins the build queue.
+
+## you · 2026-12-08 17:39
+its merged
+
+## Claude · 2026-12-08 17:41
+Yes, BUG-017 is merged now (65066bf), and so are FEAT-012, 013, 015 and TASK-009/010. Starting TASK-011 from master.
