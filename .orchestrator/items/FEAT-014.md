@@ -2,7 +2,7 @@
 id: FEAT-014
 type: feature
 title: show dependencies, critical paths, and critical phase paths on all project page
-status: split
+status: verified
 source: you
 created: 2026-12-07
 round: FEAT-014-plan.html
@@ -25,3 +25,4 @@ From round FEAT-014-plan:
 - 2026-12-07 17:48 Claude read round 3 (picker both ways, any task or phase, others faded, on project charts too: D-095 to D-098) and ran round 4: FEAT-014-discover-4.html
 - 2026-12-07 22:02 Claude read round 4 (search picker, own tasks plus linked rows, spare days shown: D-104 to D-106); you picked Propose the plan: FEAT-014-plan.html (a parent with 3 tasks; the third waits for BUG-017)
 - 2026-12-08 07:56 planned through round FEAT-014-plan (you approved the plan): area charts, a parent with 3 task(s) (TASK-009, TASK-010, TASK-011)
+- 2026-12-08 17:59 all its tasks verified (TASK-009, TASK-010, TASK-011)
