@@ -14,11 +14,14 @@ const INDENT = 14;
  *         start, end, progress, color, poc, critical, phase, baseline, external, tip, drag, collapsible }
  * links: { from, to, type, lag, lagUnit, cross, critical, phase }   // phase: { id, name, slot }   // from/to are row keys
  * holidays: ISO dates to shade as days off. showLags labels links that have a lead or lag.
+ * pointPaths (on screen, All projects): draws each row's and link's `pointPhase` as an outline
+ * tagged with its project (`pathsOf`), hidden until that project's name row is pointed at.
+ * A project row's `paths` ({ kept }) gets the "paths" mark that keeps them on (D-086).
  */
 export function layoutGantt({
   rows, links, pal, text, width, zoom = 'fit', labelWidth = 300, showPoc = true, showWbs = true,
   showCritical = true, showPhases = true, showBaseline = false, showConflicts = true, today, title, subtitle, legend = false, range, selectedTask = null,
-  holidays = [], showLags = true, note = null, window: picked = null, showWhere = false,
+  holidays = [], showLags = true, note = null, window: picked = null, showWhere = false, pointPaths = false,
 }) {
   // A summary with hidden subtasks counts only its visible ones (`fit`), so hiding a
   // task can shrink the chart; its own bar is then cut at the edge.
@@ -173,7 +176,9 @@ export function layoutGantt({
     const eye = row.hideable && !row.exporting;
     const nameRight = labelWidth - (showPoc ? pocW + 12 : 8);
     if (eye) regions.labels.push(...eyeButton(nameRight - 18, cy, row, pal));
-    const nameMax = nameRight - x - (eye ? 22 : 0);
+    const mark = row.kind === 'project' && row.paths && !row.exporting ? pathsMark(nameRight, cy, row, pal, text) : null;
+    if (mark) regions.labels.push(...mark.prims);
+    const nameMax = nameRight - x - (eye ? 22 : 0) - (mark ? mark.w + 6 : 0);
     regions.labels.push({
       t: 'text', x, y: cy, s: text.truncate(row.label, nameMax, 12.5, heavy ? 600 : 400), size: 12.5,
       weight: heavy ? 600 : 400, fill: row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
@@ -197,6 +202,7 @@ export function layoutGantt({
   // ---- bars ----
   const geometry = new Map();
   const rings = []; // drawn last, so the arrows don't cross them
+  const pointed = []; // phase paths shown only while their project's row is pointed at
   const cutMarks = []; // over the bars they mark
   rows.forEach((row, i) => {
     if (!row.start) return;
@@ -233,6 +239,12 @@ export function layoutGantt({
     const pathColor = isCritical ? pal.critical : showPhases && row.phase ? phaseColor(pal, row.phase) : null;
     const base = { tip: row.tip, task: row.task };
     const isSelected = selectedTask && row.task === selectedTask;
+    const pointColor = pointPaths && row.pointPhase && !isCritical ? phaseColor(pal, row.pointPhase) : null;
+    if (pointColor && row.kind === 'milestone') {
+      pointed.push({ t: 'diamond', cx: X(toN(row.end)) + ppd / 2, cy: barY + barH / 2, r: 7, fill: 'none', stroke: pointColor, strokeWidth: 2, paths: row.pathsOf });
+    } else if (pointColor) {
+      pointed.push({ t: 'rect', x, y: barY, w, h: barH, r: 4, fill: 'none', stroke: pointColor, strokeWidth: 1.5, paths: row.pathsOf });
+    }
     if (showConflicts && row.conflict) {
       // On the top left corner of the bar or diamond, clear of an arrow coming into its
       // middle, and moved in where the label column would cover it.
@@ -328,6 +340,7 @@ export function layoutGantt({
     const enterX = x2 + inn;
     let points;
     if (rowIndex.get(link.from) === rowIndex.get(link.to)) continue;
+    if (link.onlyPointed && !pointPaths) continue;
     const clear = toLeft ? exitX <= x2 - 3 : exitX >= x2 + 3;
     if (clear && fromRight === toLeft) {
       points = [[x1, y1], [exitX, y1], [exitX, y2], [x2, y2]];
@@ -343,6 +356,11 @@ export function layoutGantt({
     const isCritical = showCritical && link.critical;
     const onPhase = !isCritical && showPhases && link.phase ? phaseColor(pal, link.phase) : null;
     const broke = showConflicts && link.conflict;
+    const pointColor = pointPaths && link.pointPhase && !isCritical && !broke ? phaseColor(pal, link.pointPhase) : null;
+    if (link.onlyPointed) {
+      if (pointColor) pointed.push({ t: 'route', points, arrow: true, width: 1.5, stroke: pointColor, paths: link.pathsOf });
+      continue;
+    }
     if (showLags && link.lag) {
       const s = `${link.lag < 0 ? '−' : '+'}${shortDuration(Math.abs(link.lag), link.lagUnit)}`;
       const color = broke ? pal.conflict : isCritical ? pal.critical : onPhase ? onPhase : link.cross ? pal.cross : pal.ink2;
@@ -360,8 +378,9 @@ export function layoutGantt({
       stroke: isCritical ? pal.critical : onPhase ? onPhase : link.cross ? pal.cross : pal.link,
       dash: link.cross ? '4 3' : undefined,
     });
+    if (pointColor) pointed.push({ t: 'route', points, arrow: true, width: 1.5, stroke: pointColor, paths: link.pathsOf });
   }
-  regions.body.push(...cutMarks, ...routes, ...broken, ...lagLabelsFor(lags, pal, labelWidth + 2, totalW - 2), ...rings);
+  regions.body.push(...cutMarks, ...routes, ...pointed, ...broken, ...lagLabelsFor(lags, pal, labelWidth + 2, totalW - 2), ...rings);
 
   // ---- today ----
   if (todayN >= startN && todayN <= endN) {
@@ -591,6 +610,26 @@ function taskRow(task, project, colorFn, state, extra = {}) {
   };
 }
 
+// The "paths" mark on a project's name row on All projects (D-086): pointing at the row
+// shows the project's phase paths; clicking the mark keeps them on, or lets them go.
+// Drawn only on screen.
+function pathsMark(right, cy, row, pal, text) {
+  const s = 'paths';
+  const { kept } = row.paths;
+  const w = text.width(s, 10.5, kept ? 700 : 500) + 10;
+  const x = right - w;
+  const key = row.key.slice('project:'.length);
+  const tip = kept ? 'Phase paths kept on. Click to show them only while pointing here' : "Click to keep this project's phase paths on";
+  const hit = { task: `paths:${key}`, tip };
+  return {
+    w,
+    prims: [
+      { t: 'rect', x, y: cy - 8, w, h: 16, r: 8, fill: kept ? pal.surface : 'transparent', stroke: kept ? pal.ink2 : pal.grid, strokeWidth: 0.8, ...hit, name: `Phase paths: ${row.label}`, skipPptx: true },
+      { t: 'text', x: x + w / 2, y: cy, s, size: 10.5, weight: kept ? 700 : 500, fill: kept ? pal.ink : pal.ink3, anchor: 'middle', ...hit, name: `Phase paths mark: ${row.label}`, skipPptx: true },
+    ],
+  };
+}
+
 // The eye button that hides a task from the charts, beside its name. It's drawn only on
 // screen; the stylesheet keeps it faint until the names column is pointed at.
 function eyeButton(x, cy, row, pal) {
@@ -763,14 +802,27 @@ export function whereIn(project, task) {
 
 // detail chooses the rows (Key items or All tasks); links chooses the arrows between them
 // (FEAT-014, D-070): 'none', 'cross' (between projects) or 'all'.
-export function portfolioRows(state, colorFn, { detail = 'key', links: linkChoice = 'cross', collapsed = new Set(), projects = state.projects } = {}) {
+// path is the Critical path control (D-085): 'off' or 'each', every project's own path.
+// keptPaths: projects whose phase paths stay on (D-086). Other projects' phase paths come
+// as `pointPhase`, drawn only while their name row is pointed at (layoutGantt's pointPaths).
+// While a path is on, its tasks join Key items (D-073), and its arrows are drawn unless
+// Links is None.
+export function portfolioRows(state, colorFn, {
+  detail = 'key', links: linkChoice = 'cross', path = 'off', keptPaths = new Set(), collapsed = new Set(), projects = state.projects,
+} = {}) {
   const rows = [];
   const links = [];
   const crossIds = new Set(state.crossLinks.flatMap((l) => [l.fromTaskId, l.toTaskId]));
   const shown = new Set();
+  const each = path === 'each';
+  const phasesOf = new Map(projects.map((project) => [project.id, new Map(project.tasks.filter((t) => !t.parentId && t.computed.isSummary)
+    .map((t, slot) => [t.id, { id: t.id, name: `${project.name} · ${t.name}`, slot }]))]));
   for (const project of projects) {
     const s = project.summary;
     const isCollapsed = collapsed.has(project.id);
+    const phases = phasesOf.get(project.id);
+    const kept = keptPaths.has(project.id);
+    const hasPaths = project.tasks.some((t) => phaseFor(t, phases));
     rows.push({
       key: `project:${project.id}`,
       task: `project:${project.id}`,
@@ -784,26 +836,45 @@ export function portfolioRows(state, colorFn, { detail = 'key', links: linkChoic
       poc: project.owner,
       collapsible: true,
       collapsed: isCollapsed,
+      paths: hasPaths ? { kept } : null,
       tip: `${project.name}\n${s.start ? `${fmtDate(s.start)} – ${fmtDate(s.end, true)}` : 'No dates yet'}\n${s.progress}% complete · ${plural(s.taskCount, 'task')}`,
     });
     if (isCollapsed) continue;
     for (const task of orderedTasks(project)) {
+      const c = task.computed;
+      const phase = phaseFor(task, phases);
       const keep = detail === 'all'
         ? true
-        : !task.computed.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline);
+        : !c.isSummary && (task.milestone || crossIds.has(task.id) || task.onTimeline || (each && c.critical) || (kept && !!phase));
       if (!keep) continue;
       shown.add(task.id);
-      const row = taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip: tipFor(task, state, project.name) });
+      const tip = tipFor(task, state, project.name);
+      const marks = !phase ? {} : kept
+        ? { phase, tip: `${tip}\nDrives ${phase.name}'s finish` }
+        : { pointPhase: phase, pathsOf: project.id };
+      const row = taskRow(task, project, colorFn, state, { wbs: '', depth: 1, drag: false, baseline: null, tip, ...marks });
       rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }
   }
   for (const project of linkChoice === 'none' ? [] : projects) {
+    const phases = phasesOf.get(project.id);
+    const kept = keptPaths.has(project.id);
     for (const task of project.tasks) {
       if (!shown.has(task.id)) continue;
       for (const dep of task.deps) {
         if (!shown.has(dep.taskId)) continue;
-        const cross = !project.tasks.some((t) => t.id === dep.taskId);
-        if (linkChoice === 'all' || cross) links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: false, conflict: brokenLink(task, dep.taskId) });
+        const pred = project.tasks.find((t) => t.id === dep.taskId);
+        const cross = !pred;
+        const critical = each && !cross && pred.computed.critical && task.computed.critical;
+        const phase = !cross && phaseFor(pred, phases);
+        const samePhase = phase && phaseFor(task, phases)?.id === phase.id ? phase : null;
+        const link = { from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical, conflict: brokenLink(task, dep.taskId) };
+        if (linkChoice === 'all' || cross || critical || (kept && samePhase)) {
+          links.push(kept && samePhase ? { ...link, phase: samePhase } : samePhase ? { ...link, pointPhase: samePhase, pathsOf: project.id } : link);
+        } else if (samePhase) {
+          // Drawn only while the project's name row is pointed at.
+          links.push({ ...link, pointPhase: samePhase, pathsOf: project.id, onlyPointed: true });
+        }
       }
     }
   }

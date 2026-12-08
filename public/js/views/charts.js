@@ -156,6 +156,29 @@ const linksChoice = () => h('span', { class: 'links-choice', style: { display: '
     ctx.render();
   }, 'Links'));
 
+// "Critical path: Off · Each project · Whole portfolio" on All projects (FEAT-014, D-085).
+// Each project draws every project's own path. Whole portfolio, what drives a target you
+// pick, comes with TASK-011, so it can't be picked yet. Kept in this browser (D-110).
+const pathChoice = () => {
+  const value = ctx.portfolioPath;
+  const option = (key, label, extra = {}) => h('button', {
+    type: 'button',
+    'aria-pressed': String(value === key),
+    'data-path': key,
+    onclick: () => {
+      ctx.portfolioPath = key;
+      ctx.render();
+    },
+    ...extra,
+  }, label);
+  return h('span', { class: 'path-choice', style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+    h('span', { class: 'small muted' }, 'Critical path'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Critical path' },
+      option('off', 'Off'),
+      option('each', 'Each project'),
+      option('portfolio', 'Whole portfolio', { disabled: true, title: 'What drives a task or phase you pick: coming soon' })));
+};
+
 export function renderGanttView(view, project) {
   view.classList.add('fill');
   const mode = currentMode();
@@ -166,8 +189,9 @@ export function renderGanttView(view, project) {
   const colorFn = (name) => projectColor(name, mode);
   const hasBaseline = !!project?.baseline;
   const showBaseline = hasBaseline && options.baseline;
-  const showCritical = options.critical && !!project;
-  const showPhases = options.phases && !!project;
+  const showCritical = project ? options.critical : ctx.portfolioPath === 'each';
+  // On All projects, the phase paths kept on with a project's "paths" mark (D-086).
+  const showPhases = project ? options.phases : true;
   const showConflicts = options.conflicts;
   // Holidays belong to each project, so only a project's own chart shows them.
   const projectHolidays = project?.calendar?.holidays ?? [];
@@ -178,7 +202,9 @@ export function renderGanttView(view, project) {
   // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
     ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden)
-    : portfolioRows(ctx.data, fn, { detail: options.detail, links: ctx.portfolioArrows, collapsed, projects: ctx.portfolioProjects() }));
+    : portfolioRows(ctx.data, fn, {
+      detail: options.detail, links: ctx.portfolioArrows, path: ctx.portfolioPath, keptPaths: ctx.keptPaths, collapsed, projects: ctx.portfolioProjects(),
+    }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
 
@@ -201,6 +227,7 @@ export function renderGanttView(view, project) {
       ctx.render();
     }, 'Detail'),
     project ? null : linksChoice(),
+    project ? null : pathChoice(),
     checkbox('Conflicts', options.conflicts, (v) => {
       options.conflicts = v;
       ctx.render();
@@ -281,6 +308,7 @@ export function renderGanttView(view, project) {
     showLags,
     showWhere,
     today: ctx.data.today,
+    pointPaths: !project, // on screen only: exports draw the kept phase paths alone (D-111)
     selectedTask: ctx.taskId, // on screen only: exports draw their own charts
     range: heldRange(held),
     window: windowOf(project),
@@ -363,7 +391,13 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
     }
     const key = event.target.closest?.('[data-task]')?.getAttribute('data-task');
     if (!key) return;
-    if (key.startsWith('hide:')) {
+    if (key.startsWith('paths:')) {
+      const id = key.slice(6);
+      if (ctx.keptPaths.has(id)) ctx.keptPaths.delete(id);
+      else ctx.keptPaths.add(id);
+      hideTip();
+      ctx.render();
+    } else if (key.startsWith('hide:')) {
       ctx.hidden.add(key.slice(5));
       hideTip();
       ctx.render();
@@ -379,6 +413,22 @@ function mountGantt(scroller, layout, pal, rows, held, reorderable) {
       ctx.openTask(key);
     }
   });
+
+  // On All projects, pointing at a project's name row shows its phase paths (D-086).
+  if (!reorderable) {
+    let on = null;
+    const point = (id) => {
+      if (id === on) return;
+      on = id;
+      for (const node of body.querySelectorAll('[data-paths]')) node.toggleAttribute('data-on', node.getAttribute('data-paths') === id);
+    };
+    labels.addEventListener('pointermove', (event) => {
+      const box = labels.getBoundingClientRect();
+      const row = rows[Math.floor((event.clientY - box.top) * (bodyH / box.height) / g.rowH)];
+      point(row?.kind === 'project' ? row.key.slice('project:'.length) : null);
+    });
+    labels.addEventListener('pointerleave', () => point(null));
+  }
 
   // Drag a task's name up or down to reorder it, on a project's own chart. The other
   // projects' tasks listed after its own can't be moved here.

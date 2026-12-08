@@ -29,6 +29,8 @@ const storage = {
 };
 
 const LINK_CHOICES = ['none', 'cross', 'all'];
+// Whole portfolio ('portfolio') joins these with "what drives a target" (TASK-011).
+const PATH_CHOICES = ['off', 'each'];
 
 export const ctx = {
   data: null,
@@ -44,6 +46,7 @@ export const ctx = {
   timelineScope: 'key',
   timelineConflicts: true,
   projectLabels: true, // project and phase on milestones, on All projects' Timeline and Gantt (FEAT-009), until reload
+  keptPaths: new Set(), // projects whose phase paths stay on, on All projects' Gantt (D-086), until the page reloads
   composer: new Map(), // unsent update text, by task id
   historyDetail: false, // "Show every change" in the panel's history
   openSteps: new Set(), // merged history entries showing their steps, by entry id
@@ -66,6 +69,15 @@ export const ctx = {
   },
   set portfolioArrows(value) {
     storage.set('tracker.portfolioLinks', LINK_CHOICES.includes(value) ? value : null);
+  },
+  // The Critical path control on All projects' Gantt (FEAT-014, D-085): 'off' (the
+  // default) or 'each', every project's own path. Kept in this browser (D-110).
+  get portfolioPath() {
+    const value = storage.get('tracker.portfolioPath', 'off');
+    return PATH_CHOICES.includes(value) ? value : 'off';
+  },
+  set portfolioPath(value) {
+    storage.set('tracker.portfolioPath', PATH_CHOICES.includes(value) ? value : null);
   },
 
   project(id) {
