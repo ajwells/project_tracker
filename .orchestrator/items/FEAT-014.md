@@ -2,16 +2,19 @@
 id: FEAT-014
 type: feature
 title: show dependencies, critical paths, and critical phase paths on all project page
-status: inbox
+status: split
 source: you
 created: 2026-12-07
 round: FEAT-014-plan.html
-suggest_area: charts
-suggest_priority: medium
-suggest_type: feature
-suggest_links: FEAT-006, FEAT-008, FEAT-012
-suggest_why: All projects Gantt (charts area: portfolioRows in chart/gantt.js, views/charts.js). Today that chart's arrows are only cross-project links in Key items, every link only in All tasks, and every arrow is drawn as not critical. The Critical path and Phase paths boxes show only on a project's own chart (views/charts.js:160-161, 182-187), so none of the three can be seen across projects. The engine already works out a critical path per project and per phase (FEAT-006), so this is mostly drawing what exists. One open point for discovery: one path per project, or one across all projects through cross-project links. Related to FEAT-012 and FEAT-013, filed minutes before it, as part of the same push on links in the Gantt. It isn't a duplicate: FEAT-012 is where linked rows sit (one reading was the All projects chart), and FEAT-013 is making links. Medium: it's how you see what drives the whole portfolio.
+area: charts
+tasks: TASK-009, TASK-010, TASK-011
 ---
+
+## Tasks
+From round FEAT-014-plan:
+- TASK-009: Links on All projects: a Links choice on the All projects toolbar (None, Between projects, All), Detail only chooses rows; arrows drawn for the links chosen in All tasks and Key items; exports follow; kept in this browser; browser tests for each choice and an export; dist rebuilt
+- TASK-010: Critical paths on All projects: the Critical path control (Off · Each project · Whole portfolio) on All projects, Each project draws every project's own path; phase paths shown for the project row you point at, its "paths" mark keeps them on, exports show the kept ones; Key items adds the path's tasks while a path is on; browser tests for each setting, pointing and keeping phase paths, Key items; dist rebuilt
+- TASK-011: What drives a target (waits for BUG-017): scheduler spare days to a chosen task or phase's finish across projects, by the same steps as a phase's path, with logic tests including random plans; Whole portfolio's target picker (milestones by date, type any name) next to the control and "Show what drives this" in the panel and tooltip, kept in this browser; the path in red, "5d spare" beside tasks that could move it, faded tasks that can't, exports follow; a project's own chart gets the same through its own tasks and the linked rows on it; browser tests; dist rebuilt; start only after BUG-017 is merged
 
 ## History
 - 2026-12-07 17:09 created by you (quick-add)
@@ -21,3 +24,4 @@ suggest_why: All projects Gantt (charts area: portfolioRows in chart/gantt.js, v
 - 2026-12-07 19:40 Claude read round 2 (path to a milestone you pick, one toolbar control, point or keep phase paths: D-084 to D-086) and ran round 3: FEAT-014-discover-3.html
 - 2026-12-07 17:48 Claude read round 3 (picker both ways, any task or phase, others faded, on project charts too: D-095 to D-098) and ran round 4: FEAT-014-discover-4.html
 - 2026-12-07 22:02 Claude read round 4 (search picker, own tasks plus linked rows, spare days shown: D-104 to D-106); you picked Propose the plan: FEAT-014-plan.html (a parent with 3 tasks; the third waits for BUG-017)
+- 2026-12-08 07:56 planned through round FEAT-014-plan (you approved the plan): area charts, a parent with 3 task(s) (TASK-009, TASK-010, TASK-011)

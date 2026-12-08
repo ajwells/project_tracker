@@ -2,7 +2,7 @@
 id: FEAT-012
 type: feature
 title: linked tasks dependencies location in Gantt need to be changable (reorder tasks in gantt chart)
-status: planned
+status: doing
 source: you
 created: 2026-12-07
 round: FEAT-012-plan.html
@@ -21,6 +21,9 @@ From round FEAT-012-plan:
 - [ ] Arrows follow the rows; PNG and PowerPoint exports draw the same order
 - [ ] Browser tests: a linked row lands by its task, drag and reload keeps it, reorder your tasks and it follows, ↺, an export; dist rebuilt
 
+## Progress
+- 2026-12-08 07:56 building in the FEAT-012 worktree: reading chart/gantt.js, reorder.js and the exports first
+
 ## History
 - 2026-12-07 17:06 created by you (quick-add)
 - 2026-12-07 17:12 Claude suggested triage: charts, medium
@@ -30,3 +33,4 @@ From round FEAT-012-plan:
 - 2026-12-07 17:47 Claude read round 3 (a ↺ per moved row, it follows the task it was dropped under: D-091, D-092); you picked Propose the plan: FEAT-012-plan.html
 - 2026-12-07 17:50 planned through round FEAT-012-plan (you approved the plan): area charts, 6 build line(s) as its checklist
 - 2026-12-08 07:55 you pressed Start
+- 2026-12-08 07:56 Claude started the build in worktree FEAT-012

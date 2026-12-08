@@ -1,0 +1,107 @@
+{
+ "kind": "feature",
+ "id": "FEAT-014",
+ "title": "show dependencies, critical paths, and critical phase paths on all project page",
+ "area": "",
+ "approved": "2026-12-08 07:56",
+ "page": "FEAT-014-plan.html",
+ "label": "FEAT-014 · Plan: links and paths on All projects",
+ "heard": [
+  "All projects gets a Links choice (None, Between projects, All) and one Critical path control: Off · Each project · Whole portfolio. Phase paths show for the project you point at, or stay on with its \"paths\" mark. Critical tasks join Key items while a path is on.",
+  "Whole portfolio shows what drives a target you pick: any task or phase. You pick it in the toolbar (milestones by date, or type a name), or with \"Show what drives this\" on the task. The path is red, tasks with a few spare days say \"5d spare\", and tasks that can't move it are faded. A project's own chart gets the same, through its own tasks and the linked rows on it.",
+  "My calls (flag if wrong): the picked target and the control's setting are kept in this browser; exports draw what's on screen; it's one feature split into three tasks, and the third waits for BUG-017, since it draws the same float."
+ ],
+ "decisions": [
+  {
+   "text": "All projects gets a Links choice in the toolbar: None, Between projects, All",
+   "ref": "D-070"
+  },
+  {
+   "text": "One control: Critical path: Off · Each project · Whole portfolio",
+   "ref": "D-071, D-085"
+  },
+  {
+   "text": "Phase paths: point at a project's name row to see them; click its \"paths\" mark to keep them on",
+   "ref": "D-072, D-086"
+  },
+  {
+   "text": "While a critical path is on, its tasks are added to Key items",
+   "ref": "D-073"
+  },
+  {
+   "text": "Whole portfolio means what drives a target you pick, and the target can be any task or phase",
+   "ref": "D-084, D-096"
+  },
+  {
+   "text": "Pick it in the toolbar, or with \"Show what drives this\" on the task",
+   "ref": "D-095"
+  },
+  {
+   "text": "The toolbar picker lists milestones by date, with a box to type any task's or phase's name",
+   "ref": "D-104"
+  },
+  {
+   "text": "Tasks that can't move the target are faded",
+   "ref": "D-097"
+  },
+  {
+   "text": "Tasks that could move it after a few days show \"5d spare\" next to the bar",
+   "ref": "D-106"
+  },
+  {
+   "text": "A project's own chart gets the same control, through its own tasks and the other projects' rows already on it",
+   "ref": "D-098, D-105"
+  }
+ ],
+ "example": {
+  "title": "Whole portfolio: what drives Go-live",
+  "html": "<svg viewBox=\"0 0 860 250\" style=\"width:100%;max-width:860px\">\n  <rect x=\"20\" y=\"4\" width=\"560\" height=\"24\" rx=\"5\" fill=\"currentColor\" fill-opacity=\".07\"/>\n  <text x=\"32\" y=\"20\" font-size=\"12\" fill=\"currentColor\">Links: [Between projects ▾]    Critical path: Off · Each project · <tspan font-weight=\"700\">Whole portfolio</tspan>   to: [Go-live ▾]</text>\n  <line x1=\"230\" y1=\"38\" x2=\"230\" y2=\"222\" stroke=\"currentColor\" stroke-opacity=\".15\"/>\n  <text x=\"20\" y=\"56\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">CSP V3 › Drawings</text>\n  <rect x=\"250\" y=\"45\" width=\"120\" height=\"15\" rx=\"4\" fill=\"#d65b5b\" opacity=\"1\"/>\n  \n  <text x=\"20\" y=\"82\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">CSP V3 › Review</text>\n  <rect x=\"380\" y=\"71\" width=\"110\" height=\"15\" rx=\"4\" fill=\"#d65b5b\" opacity=\"1\"/>\n  \n  <text x=\"20\" y=\"108\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Ops › Site permit</text>\n  <rect x=\"300\" y=\"97\" width=\"90\" height=\"15\" rx=\"4\" fill=\"#6b8fd6\" opacity=\"1\"/>\n  <text x=\"398\" y=\"108\" font-size=\"11\" fill=\"#e0a040\">5d spare</text>\n  <text x=\"20\" y=\"134\" font-size=\"12\" fill=\"currentColor\" opacity=\"1\">Ops › Install</text>\n  <rect x=\"500\" y=\"123\" width=\"140\" height=\"15\" rx=\"4\" fill=\"#d65b5b\" opacity=\"1\"/>\n  \n  <text x=\"20\" y=\"160\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.4\">Ops › Training</text>\n  <rect x=\"260\" y=\"149\" width=\"200\" height=\"15\" rx=\"4\" fill=\"#6b8fd6\" opacity=\"0.22\"/>\n  \n  <text x=\"20\" y=\"186\" font-size=\"12\" fill=\"currentColor\" opacity=\"0.4\">IT › Reporting</text>\n  <rect x=\"420\" y=\"175\" width=\"160\" height=\"15\" rx=\"4\" fill=\"#6b8fd6\" opacity=\"0.22\"/>\n  \n  <path d=\"M650 206 l7 -7 l7 7 l-7 7 z\" fill=\"#d65b5b\"/>\n  <text x=\"20\" y=\"212\" font-size=\"12\" fill=\"currentColor\">Program › Go-live</text>\n  <path d=\"M370 52 L380 78 M490 78 L500 130 M640 130 L657 206\" stroke=\"#d65b5b\" stroke-width=\"1.5\" fill=\"none\"/>\n  <text x=\"20\" y=\"244\" font-size=\"11\" fill=\"currentColor\" opacity=\".6\">Red: what drives Go-live (no spare days). Spare days next to tasks that could move it later. Faded: can't move it at all.</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-014 becomes a parent in the charts area, with 3 tasks; the third (what drives a target) waits for BUG-017"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-014",
+   "title": "Links and critical paths on All projects",
+   "head": true,
+   "area": "charts"
+  },
+  {
+   "id": "new",
+   "title": "Links on All projects",
+   "under": "FEAT-014",
+   "new": true,
+   "checklist": [
+    "A Links choice on the All projects toolbar: None, Between projects, All; Detail only chooses rows",
+    "Arrows drawn for the links chosen, in All tasks and Key items; exports follow; kept in this browser",
+    "Browser tests for each choice and an export; dist rebuilt"
+   ]
+  },
+  {
+   "id": "new",
+   "title": "Critical paths on All projects",
+   "under": "FEAT-014",
+   "new": true,
+   "checklist": [
+    "The Critical path control (Off · Each project · Whole portfolio) on All projects; Each project draws every project's own path",
+    "Phase paths: shown for the project row you point at; its \"paths\" mark keeps them on; exports show the kept ones",
+    "Key items adds the path's tasks while a path is on",
+    "Browser tests: each setting, pointing and keeping phase paths, Key items; dist rebuilt"
+   ]
+  },
+  {
+   "id": "new",
+   "title": "What drives a target (waits for BUG-017)",
+   "under": "FEAT-014",
+   "new": true,
+   "checklist": [
+    "Scheduler: spare days to a chosen task or phase's finish, across projects, by the same steps as a phase's path; logic tests including random plans",
+    "Whole portfolio: the target picker (milestones by date, type any name) next to the control, and \"Show what drives this\" in the panel and tooltip; kept in this browser",
+    "Drawing: the path in red, \"5d spare\" beside tasks that could move it, faded tasks that can't; exports follow",
+    "A project's own chart gets the same, through its own tasks and the linked rows on it",
+    "Browser tests: pick by toolbar and by task, a phase as target, faded and spare tasks, a project's chart; dist rebuilt"
+   ]
+  }
+ ]
+}
