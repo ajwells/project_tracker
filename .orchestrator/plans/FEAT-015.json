@@ -1,0 +1,70 @@
+{
+ "kind": "feature",
+ "id": "FEAT-015",
+ "title": "Hide phases on project charts",
+ "area": "",
+ "approved": "2026-12-08 07:57",
+ "page": "FEAT-015-plan.html",
+ "label": "FEAT-015 · Plan: hide phases on All projects",
+ "heard": [
+  "The eye from TASK-007 also works on the All projects chart: hide a phase from its row in All tasks, and the phase and all its tasks go. Hide and bring back are the same list on every chart, and it stays after a reload, in this browser.",
+  "A hidden phase leaves the All projects Gantt (All tasks and Key items), the All projects Timeline and their exports, which say \"N hidden\". The project's own bar keeps its real dates.",
+  "My calls (flag if wrong): the list stores tasks by ID, so a hide made before this change (which lasted only until reload) simply starts lasting; scheduling, float and the critical path are untouched, as with the eye today; one piece of work in the charts area."
+ ],
+ "decisions": [
+  {
+   "text": "Phases can be hidden on the All projects chart too",
+   "ref": "D-074"
+  },
+  {
+   "text": "Hiding a phase hides all its tasks, as on the Gantt now",
+   "ref": "D-076"
+  },
+  {
+   "text": "One list of hidden phases and tasks: hide one on either chart and it's hidden on both",
+   "ref": "D-087"
+  },
+  {
+   "text": "Hides are kept in this browser and last after a reload",
+   "ref": "D-075, D-090"
+  },
+  {
+   "text": "On All projects a project's own bar keeps its real dates with a phase hidden",
+   "ref": "D-088"
+  },
+  {
+   "text": "Hidden phases leave the All projects Gantt (All tasks and Key items), the All projects Timeline, and exports, with \"N hidden\" in the legend",
+   "ref": "D-089"
+  },
+  {
+   "text": "Hide with the same eye beside the phase's row in All tasks; in Key items, use All tasks or the project's chart",
+   "ref": "D-099"
+  },
+  {
+   "text": "Bring back with one \"N hidden\" in the All projects toolbar, listing each as \"Project › Phase\", with Show all",
+   "ref": "D-100"
+  }
+ ],
+ "example": {
+  "title": "All projects with one phase hidden",
+  "html": "<svg viewBox=\"0 0 860 230\" style=\"width:100%;max-width:860px\">\n  <text x=\"20\" y=\"18\" font-size=\"11\" font-weight=\"600\" fill=\"currentColor\" opacity=\".7\">ALL PROJECTS · ALL TASKS, AFTER HIDING \"PERMITS\"</text>\n  <rect x=\"560\" y=\"4\" width=\"280\" height=\"22\" rx=\"5\" fill=\"currentColor\" fill-opacity=\".08\"/>\n  <text x=\"572\" y=\"19\" font-size=\"12\" fill=\"currentColor\">1 hidden ▾  <tspan opacity=\".7\">CSP V3 › Permits</tspan>  <tspan fill=\"#6b8fd6\">Show all</tspan></text>\n  <line x1=\"250\" y1=\"32\" x2=\"250\" y2=\"200\" stroke=\"currentColor\" stroke-opacity=\".15\"/>\n  <text x=\"20\" y=\"52\" font-size=\"12\" font-weight=\"600\" fill=\"currentColor\">CSP V3</text>\n  <rect x=\"270\" y=\"40\" width=\"460\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\" opacity=\".55\"/>\n  <text x=\"740\" y=\"52\" font-size=\"11\" fill=\"#e0a040\">keeps its real dates</text>\n  <text x=\"34\" y=\"78\" font-size=\"12\" fill=\"currentColor\">Design</text>\n  <text x=\"222\" y=\"78\" font-size=\"12\" fill=\"currentColor\" opacity=\".5\">◉</text>\n  <rect x=\"270\" y=\"66\" width=\"150\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\"/>\n  <text x=\"34\" y=\"104\" font-size=\"12\" fill=\"currentColor\">Build</text>\n  <text x=\"222\" y=\"104\" font-size=\"12\" fill=\"currentColor\" opacity=\".5\">◉</text>\n  <rect x=\"430\" y=\"92\" width=\"300\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\"/>\n  <text x=\"34\" y=\"130\" font-size=\"12\" fill=\"currentColor\" opacity=\".35\">(Permits and its tasks: gone from here,</text>\n  <text x=\"34\" y=\"146\" font-size=\"12\" fill=\"currentColor\" opacity=\".35\">the Timeline and exports)</text>\n  <text x=\"20\" y=\"176\" font-size=\"12\" font-weight=\"600\" fill=\"currentColor\">Ops</text>\n  <rect x=\"300\" y=\"164\" width=\"380\" height=\"16\" rx=\"4\" fill=\"#6b8fd6\" opacity=\".55\"/>\n  <text x=\"20\" y=\"214\" font-size=\"11\" fill=\"currentColor\" opacity=\".6\">The eye beside a phase's row hides it. The same list is used on the project's own charts, and it stays after a reload.</text>\n</svg>"
+ },
+ "lines": [
+  "FEAT-015 is planned in the charts area as one piece of work"
+ ],
+ "tickets": [
+  {
+   "id": "FEAT-015",
+   "title": "Hide phases on All projects, one list kept in the browser",
+   "area": "charts",
+   "checklist": [
+    "Hidden list: TASK-007's hidden set is kept in this browser by task ID and shared by every chart; IDs no longer in the data are dropped",
+    "All projects Gantt: the eye on phase and task rows in All tasks; a hidden phase takes its tasks; Key items leaves them out too; project bars keep their real dates",
+    "All projects Timeline leaves hidden phases and their tasks out",
+    "Toolbar: \"N hidden\" on All projects lists each as \"Project › Phase\" with Show all, as on a project's chart",
+    "Exports of All projects (PNG / PowerPoint) leave them out and say \"N hidden\" in the legend",
+    "Browser tests: hide on All projects and see it gone on the project's chart, reload keeps it, Show all, Timeline and an export; dist rebuilt"
+   ]
+  }
+ ]
+}
