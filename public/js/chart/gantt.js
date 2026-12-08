@@ -761,7 +761,9 @@ export function whereIn(project, task) {
   return top !== task && top.computed.isSummary ? `${project.name} · ${top.name}` : project.name;
 }
 
-export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new Set(), projects = state.projects } = {}) {
+// detail chooses the rows (Key items or All tasks); links chooses the arrows between them
+// (FEAT-014, D-070): 'none', 'cross' (between projects) or 'all'.
+export function portfolioRows(state, colorFn, { detail = 'key', links: linkChoice = 'cross', collapsed = new Set(), projects = state.projects } = {}) {
   const rows = [];
   const links = [];
   const crossIds = new Set(state.crossLinks.flatMap((l) => [l.fromTaskId, l.toTaskId]));
@@ -795,13 +797,13 @@ export function portfolioRows(state, colorFn, { detail = 'key', collapsed = new 
       rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }
   }
-  for (const project of projects) {
+  for (const project of linkChoice === 'none' ? [] : projects) {
     for (const task of project.tasks) {
       if (!shown.has(task.id)) continue;
       for (const dep of task.deps) {
         if (!shown.has(dep.taskId)) continue;
         const cross = !project.tasks.some((t) => t.id === dep.taskId);
-        if (detail === 'all' || cross) links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: false, conflict: brokenLink(task, dep.taskId) });
+        if (linkChoice === 'all' || cross) links.push({ from: dep.taskId, to: task.id, type: dep.type, lag: dep.lag | 0, lagUnit: dep.lagUnit, cross, critical: false, conflict: brokenLink(task, dep.taskId) });
       }
     }
   }

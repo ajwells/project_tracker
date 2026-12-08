@@ -147,6 +147,15 @@ function ganttLegend(pal, color, showCritical, showBaseline, hasCross, hasConfli
 
 // ---- Gantt ------------------------------------------------------------------
 
+// "Links: None · Between projects · All" on All projects (FEAT-014, D-070): which arrows
+// are drawn, whatever Detail shows. Kept in this browser (D-110).
+const linksChoice = () => h('span', { class: 'links-choice', style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+  h('span', { class: 'small muted' }, 'Links'),
+  seg([['none', 'None'], ['cross', 'Between projects'], ['all', 'All']], ctx.portfolioArrows, (choice) => {
+    ctx.portfolioArrows = choice;
+    ctx.render();
+  }, 'Links'));
+
 export function renderGanttView(view, project) {
   view.classList.add('fill');
   const mode = currentMode();
@@ -169,7 +178,7 @@ export function renderGanttView(view, project) {
   // Hidden tasks leave a project's own chart only; the portfolio shows everything.
   const build = (fn, collapsed) => (project
     ? projectRows(project, ctx.data, fn, collapsed, ctx.hidden)
-    : portfolioRows(ctx.data, fn, { detail: options.detail, collapsed, projects: ctx.portfolioProjects() }));
+    : portfolioRows(ctx.data, fn, { detail: options.detail, links: ctx.portfolioArrows, collapsed, projects: ctx.portfolioProjects() }));
   const { rows, links } = build(colorFn, ctx.collapsed);
   const held = heldEdit();
 
@@ -191,6 +200,7 @@ export function renderGanttView(view, project) {
       options.detail = d;
       ctx.render();
     }, 'Detail'),
+    project ? null : linksChoice(),
     checkbox('Conflicts', options.conflicts, (v) => {
       options.conflicts = v;
       ctx.render();

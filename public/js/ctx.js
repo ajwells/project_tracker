@@ -28,6 +28,8 @@ const storage = {
   },
 };
 
+const LINK_CHOICES = ['none', 'cross', 'all'];
+
 export const ctx = {
   data: null,
   route: { projectId: null, tab: 'overview' },
@@ -55,6 +57,15 @@ export const ctx = {
   },
   set actor(name) {
     storage.set('tracker.name', name || null);
+  },
+  // Which arrows All projects' Gantt draws (FEAT-014, D-070): 'none', 'cross' (between
+  // projects, the default) or 'all'. Kept in this browser (D-110).
+  get portfolioArrows() {
+    const value = storage.get('tracker.portfolioLinks', 'cross');
+    return LINK_CHOICES.includes(value) ? value : 'cross';
+  },
+  set portfolioArrows(value) {
+    storage.set('tracker.portfolioLinks', LINK_CHOICES.includes(value) ? value : null);
   },
 
   project(id) {
