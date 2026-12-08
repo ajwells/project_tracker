@@ -104,3 +104,14 @@ is it not available on the key items chart?
 Not the eye itself: by your answer in FEAT-015's round 3 (**D-099**), the eye is only in All tasks; in Key items you hide from All tasks or from the project's own chart. What *is* in Key items: anything you've hidden leaves Key items too, and the "N hidden" list with Show all is in the toolbar in both views.
 
 If you'd like the eye in Key items as well (on the rows it lists, such as milestones and linked tasks, plus phase rows if Key items should show them), use **Make it an item** on your message and I'll triage it. It would change D-099.
+
+## you · 2026-12-08 17:53
+they should be hidable from the key items page too, and whole projects should be able to be hidden as well
+
+## Claude · 2026-12-08 17:54
+Two parts, one of which you already have:
+
+- **Whole projects can be hidden already** (FEAT-008, verified): open the project, **Settings → "Hide from All projects"**. It leaves All projects (cards, Gantt, Timeline, Links), and "Show N hidden projects" at the top right brings them back. What you may be after is a quicker way, such as an eye on the project's row in the All projects Gantt (in both Key items and All tasks). That would be new.
+- **Hiding from Key items** is new too: it changes D-099, which put the eye in All tasks only.
+
+Both fit one item: press **Make it an item** on your message (or quick-add it), and I'll triage it. Some points to settle in its plan: should a project's eye on the chart set the same saved "Hide from All projects" flag (seen by everyone, in every tab) or only hide it in this browser, like task hides; and which rows in Key items get the eye.
