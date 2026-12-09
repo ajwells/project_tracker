@@ -2,7 +2,7 @@
 id: TASK-011
 type: task
 title: What drives a target (waits for BUG-017)
-status: merging
+status: verified
 area: charts
 part_of: FEAT-014
 suggest_links: BUG-017
@@ -45,3 +45,4 @@ Part of FEAT-014 (show dependencies, critical paths, and critical phase paths on
 - Screenshots (light All projects, dark project chart) checked: red path with dashed red cross-project arrows, "17d spare" / "15d spare", faded unrelated and late rows.
 
 **To check:** on All projects' Gantt pick Critical path → Whole portfolio and type a milestone's name in the box beside it; switch Detail to All tasks to see "Nd spare" and faded rows; open a task's panel and press Show what drives this; on a project's Gantt try the What drives box; Copy for PowerPoint shows the same. Plans with firm leads may show spare days that are off (BUG-017 case 2).
+- 2026-12-08 18:00 Merged into master (247f9e6); npm test 385/385 and npm run test:browser 357/357 on master; worktree and branch removed
