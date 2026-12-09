@@ -176,15 +176,22 @@ export function layoutGantt({
       regions.labels.push({ t: 'text', x, y: cy, s: '!', size: 12.5, weight: 700, fill: pal.conflict, tip: row.tip, task: row.task, conflict: true, name: 'Conflict' });
       x += 10;
     }
-    const eye = row.hideable && !row.exporting;
+    // A project's row on All projects has its own eye, which hides the whole project (FEAT-017).
+    const projectEye = row.kind === 'project' && row.projectEye && !row.exporting;
+    const eye = (row.hideable || projectEye) && !row.exporting;
     // A linked row dragged somewhere else has a ↺ in the same spot, to put it back (D-091).
     const back = row.moved && !row.exporting;
     const nameRight = labelWidth - (showPoc ? pocW + 12 : 8);
-    if (eye) regions.labels.push(...eyeButton(nameRight - 18, cy, row, pal));
+    if (eye) regions.labels.push(...(projectEye ? projectEyeButton(nameRight - 18, cy, row, pal) : eyeButton(nameRight - 18, cy, row, pal)));
     if (back) regions.labels.push(...backButton(nameRight - 18, cy, row, pal));
-    const mark = row.kind === 'project' && row.paths && !row.exporting ? pathsMark(nameRight, cy, row, pal, text) : null;
+    // "phases ▾" beside a project's eye: the list to hide or show each phase (D-136).
+    const phasesRight = nameRight - (eye || back ? 22 : 0);
+    const phases = row.kind === 'project' && row.phaseList?.length && !row.exporting ? phasesMark(phasesRight, cy, row, pal, text, labelWidth < 240) : null;
+    if (phases) regions.labels.push(...phases.prims);
+    const markRight = phasesRight - (phases ? phases.w + 6 : 0);
+    const mark = row.kind === 'project' && row.paths && !row.exporting ? pathsMark(markRight, cy, row, pal, text) : null;
     if (mark) regions.labels.push(...mark.prims);
-    const nameMax = nameRight - x - (eye || back ? 22 : 0) - (mark ? mark.w + 6 : 0);
+    const nameMax = markRight - x - (mark ? mark.w + 6 : 0);
     regions.labels.push({
       t: 'text', x, y: cy, s: text.truncate(row.label, nameMax, 12.5, heavy ? 600 : 400), size: 12.5,
       weight: heavy ? 600 : 400, fill: row.faded ? mix(pal.ink, pal.surface, 0.55) : row.external ? pal.ink2 : pal.ink, italic: !!row.external, tip: row.tip,
@@ -674,6 +681,46 @@ function eyeButton(x, cy, row, pal) {
   ];
 }
 
+// The eye on a project's row on All projects (FEAT-017): hides the whole project, with the
+// same saved "Hide from All projects" as its settings (D-135). A hidden project brought
+// back with "Show N hidden projects" has its eye struck through, to show it again.
+function projectEyeButton(x, cy, row, pal) {
+  const id = row.key.slice('project:'.length);
+  const { hidden } = row.projectEye;
+  const shape = { fill: 'none', hide: true };
+  return [
+    { t: 'route', points: [[x, cy], [x + 4, cy - 4], [x + 10, cy - 4], [x + 14, cy], [x + 10, cy + 4], [x + 4, cy + 4], [x, cy]], stroke: pal.ink2, width: 1.2, ...shape },
+    { t: 'diamond', cx: x + 7, cy, r: 2, fill: pal.ink2, hide: true },
+    ...(hidden ? [{ t: 'route', points: [[x, cy + 6], [x + 14, cy - 6]], stroke: pal.ink2, width: 1.2, ...shape }] : []),
+    {
+      t: 'rect', x: x - 3, y: cy - 8, w: 20, h: 16, fill: 'transparent', task: `${hidden ? 'showproject' : 'hideproject'}:${id}`, hide: true,
+      tip: hidden ? 'Show on All projects again' : 'Hide this project from All projects (saved, as in its settings)',
+      name: `${hidden ? 'Show' : 'Hide'} project ${row.label}`,
+    },
+  ];
+}
+
+// "phases ▾" on a project's row on All projects (D-136): opens the list to hide or show each
+// of its phases. Bold while some are hidden; just "▾" where the names column is narrow.
+// Drawn only on screen.
+function phasesMark(right, cy, row, pal, text, narrow) {
+  const id = row.key.slice('project:'.length);
+  const hiddenCount = row.phaseList.filter((p) => p.hidden).length;
+  const s = narrow ? '▾' : 'phases ▾';
+  const weight = hiddenCount ? 700 : 500;
+  const w = text.width(s, 10.5, weight) + 6;
+  const x = right - w;
+  const tip = hiddenCount ? `Hide or show each phase (${hiddenCount} hidden)` : 'Hide or show each phase';
+  const hit = { task: `phases:${id}`, tip, skipPptx: true };
+  return {
+    w,
+    prims: [
+      { t: 'rect', x, y: cy - 8, w, h: 16, fill: 'transparent', ...hit, name: `Phases of ${row.label}` },
+      { t: 'text', x: x + w / 2, y: cy, s, size: 10.5, weight, fill: pal.selected, anchor: 'middle', ...hit, name: `Phases list: ${row.label}` },
+    ],
+  };
+}
+
 // The ↺ beside a linked row that was dragged somewhere else, which puts it back by its
 // task. Drawn only on screen.
 function backButton(x, cy, row, pal) {
@@ -928,7 +975,8 @@ export function whereIn(project, task) {
 // detail chooses the rows (Key items or All tasks); links chooses the arrows between them
 // (FEAT-014, D-070): 'none', 'cross' (between projects) or 'all'. Hidden tasks (FEAT-015) leave
 // with everything under them, in both details; a project's own bar keeps its real dates (D-088).
-// All tasks has the eye, as on a project's chart (D-099).
+// Every task row has the eye, in Key items too (D-138, D-137), and each project's row has
+// its own eye and its "phases ▾" list (FEAT-017).
 // path is the Critical path control (D-085): 'off', 'each', every project's own path, or
 // 'portfolio', what drives a target (TASK-011): `drives` from the scheduler, or null
 // while no target is picked. The path to it joins Key items, with the target itself.
@@ -969,6 +1017,8 @@ export function portfolioRows(state, colorFn, {
       collapsible: true,
       collapsed: isCollapsed,
       paths: hasPaths ? { kept } : null,
+      projectEye: { hidden: !!project.hidden },
+      phaseList: project.tasks.filter((t) => phases.has(t.id)).map((t) => ({ id: t.id, name: t.name, hidden: hidden.has(t.id) })),
       tip: `${project.name}\n${s.start ? `${fmtDate(s.start)} – ${fmtDate(s.end, true)}` : 'No dates yet'}\n${s.progress}% complete · ${plural(s.taskCount, 'task')}`,
     });
     if (isCollapsed) continue;
@@ -989,7 +1039,7 @@ export function portfolioRows(state, colorFn, {
 Drives ${phase.name}'s finish` }
         : { pointPhase: phase, pathsOf: project.id };
       const row = withDrives(taskRow(task, project, colorFn, state, {
-        wbs: '', depth: 1, drag: false, baseline: null, tip, hideable: detail === 'all', ...(fit !== undefined ? { fit } : {}), ...marks,
+        wbs: '', depth: 1, drag: false, baseline: null, tip, hideable: true, ...(fit !== undefined ? { fit } : {}), ...marks,
       }), task, drives, targetName);
       rows.push(task.milestone ? { ...row, where: whereIn(project, task) } : row);
     }

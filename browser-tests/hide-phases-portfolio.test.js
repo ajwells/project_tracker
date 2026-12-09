@@ -68,10 +68,10 @@ describe('hiding phases on All projects', { concurrency: CONCURRENCY }, () => {
 
   scenario('the eye in All tasks hides a phase with its tasks; the project bar keeps its dates', '#/portfolio/gantt', async (page) => {
     await page.waitForSelector('.pane-body');
-    assert.equal(await page.$('.pane-labels [data-task^="hide:"]'), null, 'Key items has no eye (D-099)');
+    assert.ok(await page.$('.pane-labels [data-task="hide:launch"]'), 'Key items has the eye too (D-138, replacing D-099)');
     await allTasks(page);
     assert.deepEqual(await names(page), ['phase', 'orders', 'gate', 'build', 'launch', 'ops']);
-    assert.equal((await page.$$('.pane-labels [data-task^="hide:"]')).length, 6, 'an eye on every task row, none on project rows');
+    assert.equal((await page.$$('.pane-labels [data-task^="hide:"]')).length, 6, 'a task eye on every task row; project rows have their own (FEAT-017)');
     assert.equal(await page.$('select[data-action=hidden]'), null);
     const bar = await projectBar(page);
 

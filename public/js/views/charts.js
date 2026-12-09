@@ -495,6 +495,12 @@ function mountGantt(scroller, layout, pal, rows, held, project) {
       ctx.hidden.add(key.slice(5));
       hideTip();
       ctx.render();
+    } else if (key.startsWith('hideproject:') || key.startsWith('showproject:')) {
+      hideTip();
+      setProjectHidden(key.slice(key.indexOf(':') + 1), key.startsWith('hide'));
+    } else if (key.startsWith('phases:')) {
+      hideTip();
+      openPhaseMenu(key.slice(7), event.target.closest('[data-task]'));
     } else if (key.startsWith('unplace:')) {
       const id = key.slice(8);
       ctx.setLinkedPlaces(project.id, ctx.linkedPlaces(project.id).filter((p) => p.id !== id));
@@ -778,6 +784,63 @@ function mountGantt(scroller, layout, pal, rows, held, project) {
     addEventListener('pointercancel', cancel);
     addEventListener('keydown', escape, true);
   });
+}
+
+// The eye on a project's row on All projects (FEAT-017) sets the same saved "Hide from All
+// projects" as the project's settings (D-135), so the project leaves every All projects tab.
+async function setProjectHidden(id, hide) {
+  const project = ctx.data.projects.find((p) => p.id === id);
+  if (!project) return;
+  if (!await api('PATCH', `/api/projects/${id}`, { hidden: hide })) return;
+  toast(hide
+    ? `${project.name} is hidden from All projects. Bring it back with "Show hidden projects" or its settings.`
+    : `${project.name} is back on All projects.`);
+}
+
+// The "phases ▾" list on a project's row on All projects (D-136): a box per phase, ticked
+// while it shows. It uses the one hidden list every chart shares (D-087), and stays open
+// while you tick, until you click elsewhere, press Esc or leave the page.
+function openPhaseMenu(projectId, anchor) {
+  document.querySelector('.phase-menu')?.close();
+  const project = ctx.data.projects.find((p) => p.id === projectId);
+  if (!project) return;
+  const phases = project.tasks.filter((t) => !t.parentId && t.computed.isSummary);
+  const menu = h('div', { class: 'phase-menu', role: 'dialog', 'aria-label': `Phases of ${project.name}` },
+    h('div', { class: 'phase-menu-head' }, `Phases of ${project.name}`),
+    ...phases.map((phase) => h('label', { class: 'check' },
+      h('input', {
+        type: 'checkbox', checked: !ctx.hidden.has(phase.id), 'data-phase': phase.id,
+        onchange: (event) => {
+          if (event.target.checked) ctx.hidden.delete(phase.id);
+          else ctx.hidden.add(phase.id);
+          ctx.render();
+        },
+      }),
+      h('span', {}, phase.name))));
+  const close = () => {
+    menu.remove();
+    removeEventListener('pointerdown', outside, true);
+    removeEventListener('keydown', escape, true);
+    removeEventListener('hashchange', close);
+  };
+  const outside = (event) => {
+    if (!menu.contains(event.target)) close();
+  };
+  const escape = (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    close();
+  };
+  menu.close = close;
+  document.body.append(menu);
+  const box = anchor?.getBoundingClientRect() ?? { left: 20, bottom: 80 };
+  const width = menu.offsetWidth;
+  menu.style.left = `${Math.max(8, Math.min(box.left, innerWidth - width - 8))}px`;
+  menu.style.top = `${Math.min(box.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+  menu.querySelector('input')?.focus();
+  addEventListener('pointerdown', outside, true);
+  addEventListener('keydown', escape, true);
+  addEventListener('hashchange', close);
 }
 
 // "Project labels": a milestone's project and phase on All projects (FEAT-009, D-050). One
