@@ -2,12 +2,11 @@
 id: FEAT-017
 type: feature
 title: Hide tasks and phases from Key items, and hide whole projects from the All projects chart
-status: done
+status: merging
 source: you
 created: 2026-12-08
 round: FEAT-017-plan.html
 area: charts
-rank: 1
 branch: item/FEAT-017-hide-tasks-and-phases-from-key
 worktree: C:\Users\Tabarious\WebstormProjects\project_tracker-worktrees\FEAT-017
 ---
@@ -54,3 +53,4 @@ From round FEAT-017-plan:
 - 2026-12-08 18:08 you pressed Start
 - 2026-12-08 18:09 Claude started it on item/FEAT-017-hide-tasks-and-phases-from-key (worktree, from master)
 - 2026-12-08 18:15 Claude finished it on item/FEAT-017-hide-tasks-and-phases-from-key (7f84633): done, waiting for your review; proposed D-142
+- 2026-12-08 18:50 you pressed Merge & done; waiting for Claude to merge
