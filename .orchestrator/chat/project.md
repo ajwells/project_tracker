@@ -121,3 +121,11 @@ make an item
 
 ## Claude · 2026-12-08 17:55
 I can't add items from Ask Claude myself; the item has to come from you. Under your 17:53 message ("they should be hidable from the key items page too…") there's a small **Make it an item** button: it copies that message into the Tracker's quick-add box. Press Add there, and I'll triage it straight away, with the two points from my last reply (saved flag or this browser only, and which Key items rows get the eye).
+
+## you · 2026-12-08 18:02
+I pressed make it an item and nothing was made, also you have made items before from ask claude
+
+## Claude · 2026-12-08 18:02
+You're right, sorry: I've made it now, **FEAT-017** (Hide tasks and phases from Key items, and whole projects from the All projects chart), triaged to charts, medium, in the inbox.
+
+About the button: **Make it an item** doesn't create anything by itself. It switches to the Tracker and puts your message in the quick-add box at the top, and you still have to press **Add**. That's easy to miss, so it looked like nothing happened.

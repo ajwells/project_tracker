@@ -5,6 +5,7 @@ title: undo button, undoing the last action
 status: inbox
 source: you
 created: 2026-12-08
+round: FEAT-016-discover.html
 suggest_area: interface
 suggest_priority: medium
 suggest_why: Every edit saves straight away: in the task panel, on the Gantt (drags, resizes, FEAT-012 moves, FEAT-013 drag-to-link) and on the pages. Nothing can be taken back today; the panel's History (public/js/views/drawer.js historySection) only records changes, and deletes say "This can't be undone". A slip of a drag or a wrong field is common, so this matters often, but each one can be fixed by hand, so medium, not high. It crosses areas: the page side (a button, Ctrl+Z) is interface, and taking a change back goes through the server's saved changes (public/shared/routes.js applyChange, src/store.js), which also touches server. Open points for a plan: what counts as one action (a quick edit's steps, a drag that moved many tasks), whether deletes and other people's changes since are covered, and how many steps back. A feature, so Propose a plan or Run a discovery round fits next.
@@ -13,3 +14,4 @@ suggest_why: Every edit saves straight away: in the task panel, on the Gantt (dr
 ## History
 - 2026-12-08 17:52 created by you (quick-add)
 - 2026-12-08 17:58 triaged: suggested interface, medium
+- 2026-12-08 18:02 Claude ran discovery round 1 (FEAT-016-discover.html)
