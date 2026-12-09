@@ -1,0 +1,30 @@
+{
+  "pb": {},
+  "pbfix": {},
+  "a": {},
+  "chips": {
+    "q2": [
+      "gesture"
+    ],
+    "q3": [
+      "refuse"
+    ]
+  },
+  "next": "ask",
+  "flag": {},
+  "fnote": {},
+  "rank": {},
+  "pairs": {
+    "q4": {
+      "0": "a",
+      "1": "a",
+      "2": "a",
+      "3": "a",
+      "4": "b"
+    }
+  },
+  "explain": {},
+  "xpending": {},
+  "rev": {},
+  "radd": {}
+}
