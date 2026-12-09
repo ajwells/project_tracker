@@ -2,7 +2,7 @@
 id: FEAT-017
 type: feature
 title: Hide tasks and phases from Key items, and hide whole projects from the All projects chart
-status: merging
+status: verified
 source: you
 created: 2026-12-08
 round: FEAT-017-plan.html
@@ -54,3 +54,4 @@ From round FEAT-017-plan:
 - 2026-12-08 18:09 Claude started it on item/FEAT-017-hide-tasks-and-phases-from-key (worktree, from master)
 - 2026-12-08 18:15 Claude finished it on item/FEAT-017-hide-tasks-and-phases-from-key (7f84633): done, waiting for your review; proposed D-142
 - 2026-12-08 18:50 you pressed Merge & done; waiting for Claude to merge
+- 2026-12-08 18:51 Merged into master (d4dda56); npm test 385/385 and npm run test:browser 365/365 on master; worktree and branch removed
