@@ -5,6 +5,7 @@ title: Hide tasks and phases from Key items, and hide whole projects from the Al
 status: inbox
 source: you
 created: 2026-12-08
+round: FEAT-017-plan.html
 suggest_area: charts
 suggest_priority: medium
 suggest_links: FEAT-015, FEAT-008
@@ -16,3 +17,4 @@ You, in Ask Claude (2026-12-08 18:02, asked to make it an item): "they should be
 ## History
 - 2026-12-08 18:02 created by Claude from your Ask Claude message (17:53), at your request; the Make it an item button didn't make one
 - 2026-12-08 18:02 triaged: suggested charts, medium
+- 2026-12-08 18:04 Claude proposed a plan (FEAT-017-plan.html): one piece in charts, 3 open decisions with Claude's pick
